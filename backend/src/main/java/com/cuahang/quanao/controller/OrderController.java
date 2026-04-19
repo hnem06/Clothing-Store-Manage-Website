@@ -1,0 +1,64 @@
+package com.cuahang.quanao.controller;
+
+import com.cuahang.quanao.dto.request.OrderRequest;
+import com.cuahang.quanao.dto.response.ApiResponse;
+import com.cuahang.quanao.dto.response.OrderResponse;
+import com.cuahang.quanao.dto.response.PagedResponse;
+import com.cuahang.quanao.entity.User;
+import com.cuahang.quanao.enums.OrderStatus;
+import com.cuahang.quanao.service.impl.AuthServiceImpl;
+import com.cuahang.quanao.service.impl.OrderServiceImpl;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/orders")
+@RequiredArgsConstructor
+public class OrderController {
+
+    private final OrderServiceImpl orderService;
+    private final AuthServiceImpl authService;
+
+    @PostMapping
+    public ResponseEntity<ApiResponse<OrderResponse>> placeOrder(@Valid @RequestBody OrderRequest request) {
+        User user = authService.getCurrentUser();
+        return ResponseEntity.ok(ApiResponse.success("Đặt hàng thành công", orderService.placeOrder(user, request)));
+    }
+
+    @GetMapping("/my-orders")
+    public ResponseEntity<ApiResponse<List<OrderResponse>>> getMyOrders() {
+        User user = authService.getCurrentUser();
+        return ResponseEntity.ok(ApiResponse.success(orderService.getMyOrders(user.getId())));
+    }
+
+    @GetMapping
+    public ResponseEntity<ApiResponse<PagedResponse<OrderResponse>>> getAll(
+            @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        OrderStatus s = status != null ? OrderStatus.valueOf(status) : null;
+        return ResponseEntity.ok(ApiResponse.success(orderService.getAllOrders(s, page, size)));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<ApiResponse<OrderResponse>> getById(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(orderService.getOrder(id)));
+    }
+
+    @PatchMapping("/{id}/status")
+    public ResponseEntity<ApiResponse<OrderResponse>> updateStatus(@PathVariable Long id, @RequestBody Map<String, String> body) {
+        OrderStatus newStatus = OrderStatus.valueOf(body.get("status"));
+        return ResponseEntity.ok(ApiResponse.success("Cập nhật trạng thái thành công", orderService.updateStatus(id, newStatus)));
+    }
+
+    @PatchMapping("/{id}/cancel")
+    public ResponseEntity<ApiResponse<OrderResponse>> cancel(@PathVariable Long id) {
+        User user = authService.getCurrentUser();
+        return ResponseEntity.ok(ApiResponse.success("Hủy đơn hàng thành công", orderService.cancelOrder(id, user)));
+    }
+}

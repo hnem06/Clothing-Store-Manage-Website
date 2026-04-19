@@ -1,0 +1,46 @@
+# === Java / Spring Boot ===
+*.class
+*.jar
+*.war
+*.ear
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# === Maven ===
+apache-maven-3.9.6/
+
+# === IDE ===
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.project
+.classpath
+*.swp
+*.swo
+
+# === Node / Frontend ===
+frontend/node_modules/
+frontend/dist/
+frontend/.cache/
+
+# === OS ===
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# === Logs ===
+*.log
+logs/
+
+# === H2 Database ===
+*.db
+*.mv.db
+*.trace.db
+
+# === Misc ===
+.env
+*.bak
+*.tmp
