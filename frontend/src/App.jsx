@@ -11,9 +11,12 @@ import Checkout from './pages/Checkout/Checkout';
 import Login from './pages/Login/Login';
 import Register from './pages/Register/Register';
 import OrderHistory from './pages/OrderHistory/OrderHistory';
+import PaymentWaiting from './pages/Payment/PaymentWaiting';
 import Dashboard from './pages/admin/Dashboard/Dashboard';
 import AdminProducts from './pages/admin/Products/AdminProducts';
 import AdminOrders from './pages/admin/Orders/AdminOrders';
+import AdminCategories from './pages/admin/Categories/AdminCategories';
+import AdminUsers from './pages/admin/Users/AdminUsers';
 
 function ProtectedRoute({ children, adminOnly = false }) {
   const { user, loading } = useAuth();
@@ -35,11 +38,14 @@ export default function App() {
         <Route path="/cart" element={<ProtectedRoute><CartPage /></ProtectedRoute>} />
         <Route path="/checkout" element={<ProtectedRoute><Checkout /></ProtectedRoute>} />
         <Route path="/orders" element={<ProtectedRoute><OrderHistory /></ProtectedRoute>} />
+        <Route path="/payment/:orderId" element={<ProtectedRoute><PaymentWaiting /></ProtectedRoute>} />
       </Route>
       <Route path="/admin" element={<ProtectedRoute adminOnly><AdminLayout /></ProtectedRoute>}>
         <Route index element={<Dashboard />} />
         <Route path="products" element={<AdminProducts />} />
+        <Route path="categories" element={<AdminCategories />} />
         <Route path="orders" element={<AdminOrders />} />
+        <Route path="users" element={<AdminUsers />} />
       </Route>
     </Routes>
   );

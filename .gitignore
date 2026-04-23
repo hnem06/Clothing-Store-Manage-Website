@@ -44,3 +44,4 @@ logs/
 .env
 *.bak
 *.tmp
+plan-*.md

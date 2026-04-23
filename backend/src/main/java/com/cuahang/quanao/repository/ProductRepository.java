@@ -18,13 +18,13 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     Page<Product> findByCategoryIdAndIsActiveTrue(Long categoryId, Pageable pageable);
 
     @Query("SELECT p FROM Product p WHERE p.isActive = true " +
-           "AND (:categoryId IS NULL OR p.category.id = :categoryId) " +
+           "AND (:categoryIds IS NULL OR p.category.id IN :categoryIds) " +
            "AND (:gender IS NULL OR p.gender = :gender) " +
            "AND (:minPrice IS NULL OR p.basePrice >= :minPrice) " +
            "AND (:maxPrice IS NULL OR p.basePrice <= :maxPrice) " +
            "AND (:keyword IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%')))")
     Page<Product> filterProducts(
-        @Param("categoryId") Long categoryId,
+        @Param("categoryIds") List<Long> categoryIds,
         @Param("gender") Gender gender,
         @Param("minPrice") BigDecimal minPrice,
         @Param("maxPrice") BigDecimal maxPrice,

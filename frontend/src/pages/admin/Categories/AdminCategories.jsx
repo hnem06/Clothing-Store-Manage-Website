@@ -1,0 +1,161 @@
+import { useState, useEffect } from 'react';
+import { Table, Tag, Button, Modal, Form, Input, Select, message, Space, Popconfirm } from 'antd';
+import { PlusOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons';
+import { getCategories, getFlatCategories, createCategory, updateCategory, deleteCategory } from '../../../api/categoryApi';
+
+export default function AdminCategories() {
+  const [categories, setCategories] = useState([]);
+  const [flatCategories, setFlatCategories] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingCategory, setEditingCategory] = useState(null);
+  const [form] = Form.useForm();
+
+  const fetchCategories = async () => {
+    setLoading(true);
+    try {
+      const [res, flatRes] = await Promise.all([getCategories(), getFlatCategories()]);
+      setCategories(res.data.data);
+      setFlatCategories(flatRes.data.data);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { fetchCategories(); }, []);
+
+  const openCreate = () => {
+    setEditingCategory(null);
+    form.resetFields();
+    setModalOpen(true);
+  };
+
+  const openEdit = (cat) => {
+    setEditingCategory(cat);
+    form.setFieldsValue({ name: cat.name, description: cat.description, parentId: null });
+    setModalOpen(true);
+  };
+
+  const handleSubmit = async (values) => {
+    try {
+      if (editingCategory) {
+        await updateCategory(editingCategory.id, { name: values.name, description: values.description });
+        message.success('Cập nhật danh mục thành công');
+      } else {
+        await createCategory({ name: values.name, description: values.description, parentId: values.parentId || null });
+        message.success('Tạo danh mục thành công');
+      }
+      setModalOpen(false);
+      fetchCategories();
+    } catch (e) {
+      message.error(e.response?.data?.message || 'Có lỗi xảy ra');
+    }
+  };
+
+  const handleDelete = async (id) => {
+    try {
+      await deleteCategory(id);
+      message.success('Xóa danh mục thành công');
+      fetchCategories();
+    } catch (e) {
+      message.error(e.response?.data?.message || 'Không thể xóa danh mục này');
+    }
+  };
+
+  const expandedRowRender = (record) => {
+    if (!record.children || record.children.length === 0) return null;
+    const childColumns = [
+      { title: 'ID', dataIndex: 'id', width: 60 },
+      { title: 'Tên sub-category', dataIndex: 'name', render: v => <span style={{ paddingLeft: 8 }}>↳ {v}</span> },
+      { title: 'Slug', dataIndex: 'slug', render: v => <code style={{ background: '#f5f5f5', padding: '2px 6px', borderRadius: 4 }}>{v}</code> },
+      { title: 'Mô tả', dataIndex: 'description' },
+      {
+        title: 'Hành động', key: 'actions', render: (_, cat) => (
+          <Space>
+            <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(cat)}>Sửa</Button>
+            <Popconfirm title="Xóa danh mục này?" onConfirm={() => handleDelete(cat.id)} okText="Xóa" cancelText="Hủy">
+              <Button size="small" danger icon={<DeleteOutlined />}>Xóa</Button>
+            </Popconfirm>
+          </Space>
+        )
+      }
+    ];
+    const childData = record.children.map(c => (typeof c === 'string'
+      ? flatCategories.find(fc => c.includes(`id=${fc.id}`)) || { id: c, name: c }
+      : c));
+    return (
+      <Table columns={childColumns} dataSource={childData} pagination={false} rowKey="id"
+        size="small" style={{ marginLeft: 24 }} />
+    );
+  };
+
+  const columns = [
+    { title: 'ID', dataIndex: 'id', width: 60 },
+    { title: 'Tên danh mục', dataIndex: 'name', render: v => <strong>{v}</strong> },
+    { title: 'Slug', dataIndex: 'slug', render: v => <code style={{ background: '#f5f5f5', padding: '2px 6px', borderRadius: 4, fontSize: 12 }}>{v}</code> },
+    { title: 'Mô tả', dataIndex: 'description', ellipsis: true },
+    {
+      title: 'Sub-categories', dataIndex: 'children',
+      render: (children) => <Tag color="blue">{(children || []).length} mục con</Tag>
+    },
+    {
+      title: 'Hành động', key: 'actions', render: (_, cat) => (
+        <Space>
+          <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(cat)}>Sửa</Button>
+          <Popconfirm title="Xóa danh mục cha này và toàn bộ mục con?" onConfirm={() => handleDelete(cat.id)} okText="Xóa" cancelText="Hủy">
+            <Button size="small" danger icon={<DeleteOutlined />}>Xóa</Button>
+          </Popconfirm>
+        </Space>
+      )
+    }
+  ];
+
+  return (
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
+        <h1 style={{ fontSize: '1.5rem', fontWeight: 700 }}>🗂️ Quản Lý Danh Mục</h1>
+        <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}
+          style={{ background: 'linear-gradient(135deg, #6C5CE7, #A29BFE)', border: 'none', borderRadius: 8 }}>
+          Thêm danh mục
+        </Button>
+      </div>
+
+      <Table
+        columns={columns}
+        dataSource={categories}
+        rowKey="id"
+        loading={loading}
+        pagination={false}
+        expandable={{ expandedRowRender, rowExpandable: r => r.children && r.children.length > 0 }}
+        style={{ background: 'white', borderRadius: 12 }}
+      />
+
+      <Modal
+        title={editingCategory ? '✏️ Chỉnh sửa danh mục' : '➕ Thêm danh mục mới'}
+        open={modalOpen}
+        onCancel={() => setModalOpen(false)}
+        onOk={() => form.submit()}
+        okText={editingCategory ? 'Lưu thay đổi' : 'Tạo mới'}
+        cancelText="Hủy"
+      >
+        <Form form={form} layout="vertical" onFinish={handleSubmit} style={{ marginTop: 16 }}>
+          <Form.Item name="name" label="Tên danh mục" rules={[{ required: true, message: 'Vui lòng nhập tên' }]}>
+            <Input placeholder="VD: Áo thun, Quần jean..." />
+          </Form.Item>
+          <Form.Item name="description" label="Mô tả">
+            <Input.TextArea rows={3} placeholder="Mô tả ngắn về danh mục..." />
+          </Form.Item>
+          {!editingCategory && (
+            <Form.Item name="parentId" label="Danh mục cha (nếu là sub-category)">
+              <Select allowClear placeholder="Chọn danh mục cha (để trống nếu là cha)">
+                {categories.map(cat => (
+                  <Select.Option key={cat.id} value={cat.id}>{cat.name}</Select.Option>
+                ))}
+              </Select>
+            </Form.Item>
+          )}
+        </Form>
+      </Modal>
+    </div>
+  );
+}

@@ -10,7 +10,7 @@ export const formatSize = (size) => {
 
 export const getStatusColor = (status) => {
   const map = {
-    PENDING: 'gold', CONFIRMED: 'blue', PROCESSING: 'cyan',
+    PENDING_PAYMENT: 'orange', PENDING: 'gold', CONFIRMED: 'blue', PROCESSING: 'cyan',
     SHIPPING: 'purple', DELIVERED: 'green', CANCELLED: 'red', RETURNED: 'volcano'
   };
   return map[status] || 'default';
@@ -18,8 +18,18 @@ export const getStatusColor = (status) => {
 
 export const getStatusText = (status) => {
   const map = {
-    PENDING: 'Chờ xác nhận', CONFIRMED: 'Đã xác nhận', PROCESSING: 'Đang xử lý',
+    PENDING_PAYMENT: 'Chờ thanh toán', PENDING: 'Chờ xác nhận', CONFIRMED: 'Đã xác nhận', PROCESSING: 'Đang xử lý',
     SHIPPING: 'Đang giao', DELIVERED: 'Đã giao', CANCELLED: 'Đã hủy', RETURNED: 'Đã trả'
   };
+  return map[status] || status;
+};
+
+export const getPaymentMethodText = (method) => {
+  const map = { COD: 'Khi nhận hàng', BANK_TRANSFER: 'Chuyển khoản', MOMO: 'MoMo', VNPAY: 'VNPay' };
+  return map[method] || method;
+};
+
+export const getPaymentStatusText = (status) => {
+  const map = { PENDING: 'Chưa thanh toán', COMPLETED: 'Đã thanh toán', FAILED: 'Thất bại', REFUNDED: 'Đã hoàn tiền' };
   return map[status] || status;
 };

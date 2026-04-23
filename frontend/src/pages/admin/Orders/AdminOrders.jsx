@@ -3,7 +3,7 @@ import { Table, Tag, Select, Button, message, Modal } from 'antd';
 import { getAllOrders, updateOrderStatus } from '../../../api/orderApi';
 import { formatVND, getStatusColor, getStatusText } from '../../../utils/helpers';
 
-const statusFlow = ['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPING', 'DELIVERED'];
+const statusFlow = ['PENDING_PAYMENT', 'PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPING', 'DELIVERED'];
 
 export default function AdminOrders() {
   const [orders, setOrders] = useState([]);
@@ -39,7 +39,13 @@ export default function AdminOrders() {
     { title: 'Khách hàng', key: 'customer', render: (_, r) => <div><div style={{ fontWeight: 500 }}>{r.customerName}</div><div style={{ fontSize: '0.8rem', color: '#636E72' }}>{r.customerEmail}</div></div> },
     { title: 'Tổng tiền', dataIndex: 'totalAmount', render: v => <span style={{ fontWeight: 600, color: '#6C5CE7' }}>{formatVND(v)}</span> },
     { title: 'Trạng thái', dataIndex: 'status', render: v => <Tag color={getStatusColor(v)}>{getStatusText(v)}</Tag> },
-    { title: 'Thanh toán', key: 'payment', render: (_, r) => <Tag>{r.payment?.method === 'COD' ? '🚚 COD' : '🏦 CK'}</Tag> },
+    { title: 'Thanh toán', key: 'payment', render: (_, r) => (
+      <span>
+        <Tag>{r.payment?.method === 'COD' ? '🚚 COD' : '🏦 CK'}</Tag>
+        {r.payment?.status === 'COMPLETED' && <Tag color="green" style={{ fontSize: '0.7rem' }}>Đã TT</Tag>}
+        {r.status === 'PENDING_PAYMENT' && <Tag color="orange" style={{ fontSize: '0.7rem' }}>Chờ TT</Tag>}
+      </span>
+    )},
     { title: 'Ngày đặt', dataIndex: 'createdAt', render: v => new Date(v).toLocaleDateString('vi-VN') },
     { title: 'Hành động', key: 'actions', render: (_, r) => {
       const currentIdx = statusFlow.indexOf(r.status);
@@ -68,6 +74,11 @@ export default function AdminOrders() {
             <div style={{ padding: '8px 0' }}>
               <div style={{ marginBottom: 8 }}><strong>Địa chỉ:</strong> {record.shippingAddress}</div>
               {record.note && <div style={{ marginBottom: 8 }}><strong>Ghi chú:</strong> {record.note}</div>}
+              {record.cancelReason && (
+                <div style={{ marginBottom: 8, padding: '6px 12px', background: '#FFF3CD', borderRadius: 6, color: '#856404' }}>
+                  <strong>⚠️ Lý do hủy:</strong> {record.cancelReason}
+                </div>
+              )}
               <table style={{ width: '100%', fontSize: '0.85rem' }}>
                 <thead><tr style={{ borderBottom: '1px solid #f0f0f0' }}>
                   <th style={{ textAlign: 'left', padding: 4 }}>Sản phẩm</th>

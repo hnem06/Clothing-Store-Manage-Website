@@ -1,11 +1,28 @@
 import { useState, useEffect } from 'react';
-import { Tag, Spin, Empty, Button, message, Timeline } from 'antd';
-import { getMyOrders, cancelOrder } from '../../api/orderApi';
-import { formatVND, getStatusColor, getStatusText } from '../../utils/helpers';
+import { useNavigate } from 'react-router-dom';
+import { Tag, Spin, Empty, Button, message, Modal, Radio, Input, Space } from 'antd';
+import { DollarOutlined, SwapOutlined } from '@ant-design/icons';
+import { getMyOrders, cancelOrder, changePaymentMethod } from '../../api/orderApi';
+import { formatVND, getStatusColor, getStatusText, getPaymentMethodText } from '../../utils/helpers';
+
+const CANCEL_REASONS = [
+  'Tôi muốn cập nhật địa chỉ giao hàng',
+  'Tôi không còn nhu cầu mua nữa',
+  'Tôi đã tìm được sản phẩm khác giá tốt hơn',
+  'Tôi đặt nhầm sản phẩm / size / màu',
+  'Thời gian giao hàng quá lâu',
+  'Khác',
+];
 
 export default function OrderHistory() {
+  const navigate = useNavigate();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [cancelModal, setCancelModal] = useState({ open: false, orderId: null, orderCode: '' });
+  const [selectedReason, setSelectedReason] = useState('');
+  const [customReason, setCustomReason] = useState('');
+  const [cancelling, setCancelling] = useState(false);
+  const [changingMethod, setChangingMethod] = useState(null);
 
   const fetchOrders = () => {
     setLoading(true);
@@ -14,12 +31,54 @@ export default function OrderHistory() {
 
   useEffect(() => { fetchOrders(); }, []);
 
-  const handleCancel = async (id) => {
+  const openCancelModal = (id, orderCode) => {
+    setSelectedReason('');
+    setCustomReason('');
+    setCancelModal({ open: true, orderId: id, orderCode });
+  };
+
+  const handleConfirmCancel = async () => {
+    const reason = selectedReason === 'Khác' ? customReason.trim() : selectedReason;
+    if (!reason) {
+      message.warning('Vui lòng chọn hoặc nhập lý do hủy đơn');
+      return;
+    }
+    if (selectedReason === 'Khác' && !customReason.trim()) {
+      message.warning('Vui lòng nhập lý do cụ thể');
+      return;
+    }
+    setCancelling(true);
     try {
-      await cancelOrder(id);
-      message.success('Đã hủy đơn hàng');
+      await cancelOrder(cancelModal.orderId, reason);
+      message.success('Đã hủy đơn hàng thành công');
+      setCancelModal({ open: false, orderId: null, orderCode: '' });
       fetchOrders();
-    } catch (e) { message.error(e.response?.data?.message || 'Lỗi'); }
+    } catch (e) {
+      message.error(e.response?.data?.message || 'Lỗi khi hủy đơn');
+    } finally {
+      setCancelling(false);
+    }
+  };
+
+  const handleChangeToCOD = (orderId) => {
+    Modal.confirm({
+      title: '🔄 Đổi phương thức thanh toán',
+      content: 'Đổi sang thanh toán khi nhận hàng (COD)?',
+      okText: 'Đổi sang COD',
+      cancelText: 'Giữ chuyển khoản',
+      onOk: async () => {
+        setChangingMethod(orderId);
+        try {
+          await changePaymentMethod(orderId, 'COD');
+          message.success('Đã đổi sang thanh toán khi nhận hàng');
+          fetchOrders();
+        } catch (e) {
+          message.error(e.response?.data?.message || 'Lỗi đổi phương thức');
+        } finally {
+          setChangingMethod(null);
+        }
+      }
+    });
   };
 
   if (loading) return <div style={{ textAlign: 'center', padding: 100 }}><Spin size="large" /></div>;
@@ -55,14 +114,70 @@ export default function OrderHistory() {
                 </div>
               ))}
 
+              {order.status === 'CANCELLED' && order.cancelReason && (
+                <div style={{ marginTop: 12, padding: '8px 12px', background: '#FFF3CD', borderRadius: 8, fontSize: '0.85rem', color: '#856404' }}>
+                  <strong>Lý do hủy:</strong> {order.cancelReason}
+                </div>
+              )}
+
+              {/* Pending Payment Alert */}
+              {order.status === 'PENDING_PAYMENT' && (
+                <div style={{
+                  marginTop: 12, padding: '10px 14px', background: '#FFF3E0', borderRadius: 8,
+                  border: '1px solid #FFB74D', fontSize: '0.85rem', color: '#E65100',
+                  display: 'flex', alignItems: 'center', gap: 8
+                }}>
+                  <DollarOutlined style={{ fontSize: 16 }} />
+                  <span>Đơn hàng đang chờ thanh toán chuyển khoản. Vui lòng thanh toán để đơn được xử lý.</span>
+                </div>
+              )}
+
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 16 }}>
                 <div style={{ color: '#636E72', fontSize: '0.85rem' }}>
-                  {order.payment && `Thanh toán: ${order.payment.method === 'COD' ? 'Khi nhận hàng' : 'Chuyển khoản'}`}
+                  {order.payment && `Thanh toán: ${getPaymentMethodText(order.payment.method)}`}
+                  {order.payment?.status === 'COMPLETED' && (
+                    <Tag color="green" style={{ marginLeft: 8, fontSize: '0.75rem' }}>Đã TT</Tag>
+                  )}
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                   <span style={{ fontSize: '1.2rem', fontWeight: 700, color: '#6C5CE7' }}>{formatVND(order.totalAmount)}</span>
+
+                  {/* PENDING_PAYMENT actions */}
+                  {order.status === 'PENDING_PAYMENT' && (
+                    <>
+                      <Button
+                        type="primary" size="small"
+                        icon={<DollarOutlined />}
+                        onClick={() => navigate(`/payment/${order.id}`)}
+                        style={{
+                          background: 'linear-gradient(135deg, #6C5CE7, #A29BFE)',
+                          border: 'none', borderRadius: 6, fontWeight: 500
+                        }}
+                      >
+                        Thanh toán
+                      </Button>
+                      <Button
+                        size="small"
+                        icon={<SwapOutlined />}
+                        onClick={() => handleChangeToCOD(order.id)}
+                        loading={changingMethod === order.id}
+                        style={{ borderRadius: 6 }}
+                      >
+                        Đổi COD
+                      </Button>
+                      <Button danger size="small" onClick={() => openCancelModal(order.id, order.orderCode)}
+                        style={{ borderRadius: 6 }}>
+                        Hủy
+                      </Button>
+                    </>
+                  )}
+
+                  {/* PENDING actions */}
                   {order.status === 'PENDING' && (
-                    <Button danger size="small" onClick={() => handleCancel(order.id)}>Hủy đơn</Button>
+                    <Button danger size="small" onClick={() => openCancelModal(order.id, order.orderCode)}
+                      style={{ borderRadius: 6 }}>
+                      Hủy đơn
+                    </Button>
                   )}
                 </div>
               </div>
@@ -70,6 +185,41 @@ export default function OrderHistory() {
           ))
         )}
       </div>
+
+      <Modal
+        title={`❌ Hủy đơn hàng ${cancelModal.orderCode}`}
+        open={cancelModal.open}
+        onCancel={() => setCancelModal({ open: false, orderId: null, orderCode: '' })}
+        onOk={handleConfirmCancel}
+        okText="Xác nhận hủy"
+        cancelText="Giữ lại đơn"
+        okButtonProps={{ danger: true, loading: cancelling }}
+        width={480}
+      >
+        <p style={{ color: '#636E72', marginBottom: 16 }}>Vui lòng cho chúng tôi biết lý do bạn muốn hủy đơn:</p>
+        <Radio.Group
+          value={selectedReason}
+          onChange={e => { setSelectedReason(e.target.value); setCustomReason(''); }}
+          style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
+        >
+          {CANCEL_REASONS.map(r => (
+            <Radio key={r} value={r} style={{ fontSize: '0.95rem' }}>{r}</Radio>
+          ))}
+        </Radio.Group>
+        {selectedReason === 'Khác' && (
+          <Input.TextArea
+            style={{ marginTop: 12 }}
+            rows={3}
+            placeholder="Nhập lý do cụ thể..."
+            value={customReason}
+            onChange={e => setCustomReason(e.target.value)}
+            maxLength={200}
+            showCount
+            autoFocus
+          />
+        )}
+      </Modal>
     </div>
   );
 }
+

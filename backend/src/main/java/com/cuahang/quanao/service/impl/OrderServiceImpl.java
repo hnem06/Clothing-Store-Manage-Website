@@ -1,5 +1,6 @@
 package com.cuahang.quanao.service.impl;
 
+import com.cuahang.quanao.config.Web2mProperties;
 import com.cuahang.quanao.dto.request.OrderRequest;
 import com.cuahang.quanao.dto.response.OrderResponse;
 import com.cuahang.quanao.dto.response.PagedResponse;
@@ -15,10 +16,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicLong;
 
 @Service
@@ -30,7 +32,7 @@ public class OrderServiceImpl {
     private final AddressRepository addressRepository;
     private final CartItemRepository cartItemRepository;
     private final PromotionRepository promotionRepository;
-    private static final AtomicLong ORDER_COUNTER = new AtomicLong(1);
+    private final Web2mProperties web2mProperties;
 
     @Transactional
     public OrderResponse placeOrder(User user, OrderRequest request) {
@@ -96,11 +98,16 @@ public class OrderServiceImpl {
             ? BigDecimal.ZERO : BigDecimal.valueOf(30000);
         BigDecimal total = subtotal.add(shippingFee).subtract(discount);
 
-        String orderCode = "DH-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"))
-            + "-" + String.format("%03d", ORDER_COUNTER.getAndIncrement());
+        String orderCode = "DH-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"))
+            + "-" + java.util.UUID.randomUUID().toString().substring(0, 4).toUpperCase();
 
         String shippingAddr = address.getStreetAddress() + ", " + address.getWard() + ", "
             + address.getDistrict() + ", " + address.getProvince();
+
+        // Bank transfer orders start as PENDING_PAYMENT, COD orders start as PENDING
+        PaymentMethod pm = request.paymentMethod() != null ? request.paymentMethod() : PaymentMethod.COD;
+        OrderStatus initialStatus = (pm == PaymentMethod.BANK_TRANSFER)
+            ? OrderStatus.PENDING_PAYMENT : OrderStatus.PENDING;
 
         Order order = Order.builder()
             .orderCode(orderCode).user(user)
@@ -108,7 +115,7 @@ public class OrderServiceImpl {
             .shippingAddress(shippingAddr)
             .subtotal(subtotal).shippingFee(shippingFee)
             .discountAmount(discount).totalAmount(total)
-            .status(OrderStatus.PENDING).note(request.note())
+            .status(initialStatus).note(request.note())
             .build();
         order = orderRepository.save(order);
 
@@ -119,7 +126,7 @@ public class OrderServiceImpl {
 
         Payment payment = Payment.builder()
             .order(order)
-            .method(request.paymentMethod() != null ? request.paymentMethod() : PaymentMethod.COD)
+            .method(pm)
             .status(PaymentStatus.PENDING)
             .amount(total).build();
         order.setPayment(payment);
@@ -131,16 +138,20 @@ public class OrderServiceImpl {
         return toResponse(order);
     }
 
-    public OrderResponse cancelOrder(Long orderId, User user) {
+    public OrderResponse cancelOrder(Long orderId, User user, String cancelReason) {
         Order order = orderRepository.findById(orderId)
             .orElseThrow(() -> new ResourceNotFoundException("Đơn hàng", orderId));
         if (!order.getUser().getId().equals(user.getId())) {
             throw new BadRequestException("Bạn không có quyền hủy đơn hàng này");
         }
-        if (order.getStatus() != OrderStatus.PENDING) {
-            throw new BadRequestException("Chỉ được hủy đơn hàng ở trạng thái chờ xác nhận");
+        if (order.getStatus() != OrderStatus.PENDING && order.getStatus() != OrderStatus.PENDING_PAYMENT) {
+            throw new BadRequestException("Chỉ được hủy đơn hàng ở trạng thái chờ xác nhận hoặc chờ thanh toán");
         }
         order.setStatus(OrderStatus.CANCELLED);
+        order.setCancelReason(cancelReason);
+        if (order.getPayment() != null) {
+            order.getPayment().setStatus(PaymentStatus.FAILED);
+        }
         // Return stock
         for (OrderItem item : order.getItems()) {
             ProductVariant variant = item.getVariant();
@@ -149,6 +160,65 @@ public class OrderServiceImpl {
         }
         orderRepository.save(order);
         return toResponse(order);
+    }
+
+    @Transactional
+    public OrderResponse changePaymentMethod(Long orderId, User user, PaymentMethod newMethod) {
+        Order order = orderRepository.findById(orderId)
+            .orElseThrow(() -> new ResourceNotFoundException("Đơn hàng", orderId));
+        if (!order.getUser().getId().equals(user.getId())) {
+            throw new BadRequestException("Bạn không có quyền thay đổi đơn hàng này");
+        }
+        if (order.getStatus() != OrderStatus.PENDING_PAYMENT && order.getStatus() != OrderStatus.PENDING) {
+            throw new BadRequestException("Chỉ được đổi phương thức thanh toán khi đơn đang chờ");
+        }
+
+        Payment payment = order.getPayment();
+        if (payment != null) {
+            payment.setMethod(newMethod);
+            payment.setStatus(PaymentStatus.PENDING);
+            payment.setTransactionId(null);
+            payment.setPaidAt(null);
+        }
+
+        if (newMethod == PaymentMethod.COD) {
+            order.setStatus(OrderStatus.PENDING);
+        } else if (newMethod == PaymentMethod.BANK_TRANSFER) {
+            order.setStatus(OrderStatus.PENDING_PAYMENT);
+        }
+
+        orderRepository.save(order);
+        return toResponse(order);
+    }
+
+    public Map<String, Object> getBankInfo(Long orderId, User user) {
+        Order order = orderRepository.findById(orderId)
+            .orElseThrow(() -> new ResourceNotFoundException("Đơn hàng", orderId));
+        if (!order.getUser().getId().equals(user.getId())) {
+            throw new BadRequestException("Bạn không có quyền xem thông tin này");
+        }
+
+        Web2mProperties.Bank bank = web2mProperties.getBank();
+        String content = order.getOrderCode();
+        String qrUrl = String.format(
+            "https://img.vietqr.io/image/%s-%s-compact2.png?amount=%s&addInfo=%s&accountName=%s",
+            bank.getBin(), bank.getAccountNumber(),
+            order.getTotalAmount().toBigInteger().toString(),
+            URLEncoder.encode(content, StandardCharsets.UTF_8),
+            URLEncoder.encode(bank.getAccountName(), StandardCharsets.UTF_8)
+        );
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("bankName", bank.getName());
+        result.put("accountNumber", bank.getAccountNumber());
+        result.put("accountName", bank.getAccountName());
+        result.put("amount", order.getTotalAmount());
+        result.put("content", content);
+        result.put("qrUrl", qrUrl);
+        result.put("orderId", order.getId());
+        result.put("orderCode", order.getOrderCode());
+        result.put("paymentStatus", order.getPayment() != null ? order.getPayment().getStatus().name() : "PENDING");
+        return result;
     }
 
     public List<OrderResponse> getMyOrders(Long userId) {
@@ -204,7 +274,7 @@ public class OrderServiceImpl {
             order.getId(), order.getOrderCode(), order.getReceiverName(), order.getReceiverPhone(),
             order.getShippingAddress(), order.getSubtotal(), order.getShippingFee(),
             order.getDiscountAmount(), order.getTotalAmount(), order.getStatus().name(),
-            order.getNote(), items, paymentResp,
+            order.getNote(), order.getCancelReason(), items, paymentResp,
             order.getUser().getFullName(), order.getUser().getEmail(), order.getCreatedAt()
         );
     }

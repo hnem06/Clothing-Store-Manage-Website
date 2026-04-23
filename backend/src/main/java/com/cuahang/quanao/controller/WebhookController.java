@@ -1,0 +1,46 @@
+package com.cuahang.quanao.controller;
+
+import com.cuahang.quanao.service.impl.WebhookService;
+import jakarta.servlet.http.HttpServletRequest;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/webhook")
+@RequiredArgsConstructor
+@Slf4j
+public class WebhookController {
+
+    private final WebhookService webhookService;
+
+    /**
+     * Web2M webhook endpoint.
+     * Receives bank transaction notifications and updates order payment status.
+     * Authentication: Bearer Token from Web2M (not JWT).
+     */
+    @PostMapping("/web2m")
+    public ResponseEntity<Map<String, Object>> handleWeb2mWebhook(
+            @RequestBody Map<String, Object> payload,
+            HttpServletRequest request) {
+
+        String authHeader = request.getHeader("Authorization");
+
+        if (!webhookService.validateToken(authHeader)) {
+            log.warn("Invalid webhook token from IP: {}", request.getRemoteAddr());
+            return ResponseEntity.status(401)
+                .body(Map.of("status", false, "msg", "Unauthorized"));
+        }
+
+        try {
+            webhookService.processWebhookData(payload);
+            return ResponseEntity.ok(Map.of("status", true, "msg", "Ok"));
+        } catch (Exception e) {
+            log.error("Error processing webhook: {}", e.getMessage(), e);
+            return ResponseEntity.ok(Map.of("status", true, "msg", "Ok"));
+        }
+    }
+}

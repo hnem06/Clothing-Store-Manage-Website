@@ -13,6 +13,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/users")
@@ -31,9 +32,17 @@ public class UserController {
     }
 
     @PatchMapping("/{id}/toggle-active")
-    public ResponseEntity<ApiResponse<Void>> toggleActive(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<Void>> toggleActive(
+            @PathVariable Long id,
+            @RequestBody(required = false) Map<String, String> body) {
         User user = userRepository.findById(id).orElseThrow();
+        boolean willLock = Boolean.TRUE.equals(user.getIsActive());
         user.setIsActive(!user.getIsActive());
+        if (willLock && body != null && body.get("lockReason") != null) {
+            user.setLockReason(body.get("lockReason"));
+        } else if (!willLock) {
+            user.setLockReason(null); // Xóa lý do khi mở khóa
+        }
         userRepository.save(user);
         return ResponseEntity.ok(ApiResponse.success("Cập nhật thành công", null));
     }

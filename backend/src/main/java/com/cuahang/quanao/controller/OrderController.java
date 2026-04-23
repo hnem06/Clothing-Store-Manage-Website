@@ -6,6 +6,7 @@ import com.cuahang.quanao.dto.response.OrderResponse;
 import com.cuahang.quanao.dto.response.PagedResponse;
 import com.cuahang.quanao.entity.User;
 import com.cuahang.quanao.enums.OrderStatus;
+import com.cuahang.quanao.enums.PaymentMethod;
 import com.cuahang.quanao.service.impl.AuthServiceImpl;
 import com.cuahang.quanao.service.impl.OrderServiceImpl;
 import jakarta.validation.Valid;
@@ -57,8 +58,28 @@ public class OrderController {
     }
 
     @PatchMapping("/{id}/cancel")
-    public ResponseEntity<ApiResponse<OrderResponse>> cancel(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<OrderResponse>> cancel(
+            @PathVariable Long id,
+            @RequestBody(required = false) Map<String, String> body) {
         User user = authService.getCurrentUser();
-        return ResponseEntity.ok(ApiResponse.success("Hủy đơn hàng thành công", orderService.cancelOrder(id, user)));
+        String cancelReason = body != null ? body.get("cancelReason") : null;
+        return ResponseEntity.ok(ApiResponse.success("Hủy đơn hàng thành công", orderService.cancelOrder(id, user, cancelReason)));
+    }
+
+    @PatchMapping("/{id}/payment-method")
+    public ResponseEntity<ApiResponse<OrderResponse>> changePaymentMethod(
+            @PathVariable Long id,
+            @RequestBody Map<String, String> body) {
+        User user = authService.getCurrentUser();
+        PaymentMethod newMethod = PaymentMethod.valueOf(body.get("method"));
+        return ResponseEntity.ok(ApiResponse.success("Đổi phương thức thanh toán thành công",
+            orderService.changePaymentMethod(id, user, newMethod)));
+    }
+
+    @GetMapping("/{id}/bank-info")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getBankInfo(@PathVariable Long id) {
+        User user = authService.getCurrentUser();
+        return ResponseEntity.ok(ApiResponse.success(orderService.getBankInfo(id, user)));
     }
 }
+

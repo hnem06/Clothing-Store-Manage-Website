@@ -129,7 +129,18 @@ public class ProductServiceImpl {
             default -> Sort.by("createdAt").descending();
         };
         Pageable pageable = PageRequest.of(page, size, sort);
-        Page<Product> productPage = productRepository.filterProducts(categoryId, gender, minPrice, maxPrice, keyword, pageable);
+
+        // Nếu là category cha, mở rộng lọc sang cả sub-categories
+        List<Long> categoryIds = null;
+        if (categoryId != null) {
+            categoryIds = new ArrayList<>();
+            categoryIds.add(categoryId);
+            List<Long> childIds = categoryRepository.findByParentIdAndIsActiveTrue(categoryId)
+                    .stream().map(c -> c.getId()).toList();
+            categoryIds.addAll(childIds);
+        }
+
+        Page<Product> productPage = productRepository.filterProducts(categoryIds, gender, minPrice, maxPrice, keyword, pageable);
 
         List<ProductResponse> content = productPage.getContent().stream().map(this::toResponse).toList();
         return new PagedResponse<>(content, productPage.getNumber(), productPage.getSize(),
