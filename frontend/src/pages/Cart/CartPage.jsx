@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button, InputNumber, Empty, Spin, message, Divider } from 'antd';
 import { DeleteOutlined, ShoppingOutlined } from '@ant-design/icons';
 import { getCart, updateCartItem, removeCartItem } from '../../api/cartApi';
-import { formatVND, formatSize } from '../../utils/helpers';
+import { formatVND, formatSize, getImageUrl } from '../../utils/helpers';
 
 export default function CartPage() {
   const [cart, setCart] = useState(null);
@@ -42,7 +42,7 @@ export default function CartPage() {
           <>
             {cart.items.map(item => (
               <div className="cart-item" key={item.id}>
-                <img src={item.imageUrl || 'https://via.placeholder.com/100'} alt={item.productName}
+                <img src={getImageUrl(item.imageUrl) || 'https://via.placeholder.com/100'} alt={item.productName}
                   onClick={() => navigate(`/product/${item.productSlug}`)} style={{ cursor: 'pointer' }} />
                 <div style={{ flex: 1 }}>
                   <div style={{ fontWeight: 600, marginBottom: 4, cursor: 'pointer' }}

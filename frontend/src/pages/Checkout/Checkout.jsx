@@ -5,7 +5,7 @@ import { PlusOutlined, EnvironmentOutlined } from '@ant-design/icons';
 import { getCart } from '../../api/cartApi';
 import { placeOrder } from '../../api/orderApi';
 import { getMyAddresses, createAddress } from '../../api/addressApi';
-import { formatVND, formatSize } from '../../utils/helpers';
+import { formatVND, formatSize, getImageUrl } from '../../utils/helpers';
 import { useAuth } from '../../context/AuthContext';
 
 const PROVINCE_API = 'https://provinces.open-api.vn/api/v2';
@@ -205,7 +205,7 @@ export default function Checkout() {
           <h3 style={{ marginBottom: 12 }}>📦 Sản phẩm</h3>
           {cart?.items?.map(item => (
             <div key={item.id} style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '8px 0', borderBottom: '1px solid #f0f0f0' }}>
-              <img src={item.imageUrl || 'https://via.placeholder.com/60'} alt="" style={{ width: 60, height: 60, borderRadius: 8, objectFit: 'cover' }} />
+              <img src={getImageUrl(item.imageUrl) || 'https://via.placeholder.com/60'} alt="" style={{ width: 60, height: 60, borderRadius: 8, objectFit: 'cover' }} />
               <div style={{ flex: 1 }}>
                 <div style={{ fontWeight: 500 }}>{item.productName}</div>
                 <div style={{ color: '#636E72', fontSize: '0.8rem' }}>{formatSize(item.size)} / {item.color} × {item.quantity}</div>

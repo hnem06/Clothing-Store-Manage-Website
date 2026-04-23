@@ -4,7 +4,7 @@ import { Row, Col, Button, Spin, Tag } from 'antd';
 import { RightOutlined, FireOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { getFeaturedProducts } from '../../api/productApi';
 import { getCategories } from '../../api/categoryApi';
-import { formatVND } from '../../utils/helpers';
+import { formatVND, getImageUrl } from '../../utils/helpers';
 
 const categoryIcons = { 'Áo': '👔', 'Quần': '👖', 'Phụ kiện': '🎒' };
 
@@ -71,7 +71,7 @@ export default function Home() {
                 <Col xs={12} sm={8} md={6} key={p.id}>
                   <div className="product-card" onClick={() => navigate(`/product/${p.slug}`)}>
                     <div className="image-wrapper">
-                      {p.images?.[0] && <img src={p.images[0].imageUrl} alt={p.name} />}
+                      {p.images?.[0] && <img src={getImageUrl(p.images[0].imageUrl)} alt={p.name} />}
                       {p.salePrice && (
                         <span className="sale-badge">-{Math.round((1 - p.salePrice / p.basePrice) * 100)}%</span>
                       )}

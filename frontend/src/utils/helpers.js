@@ -1,3 +1,14 @@
+// Backend base URL (without /api)
+export const API_BASE = 'http://103.90.227.73:8088';
+
+export const getImageUrl = (url) => {
+  if (!url) return '';
+  // Already a full URL
+  if (url.startsWith('http://') || url.startsWith('https://')) return url;
+  // Relative path from backend (e.g. /uploads/xxx.jpg)
+  return API_BASE + url;
+};
+
 export const formatVND = (amount) => {
   if (amount == null) return '0₫';
   return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);

@@ -22,8 +22,8 @@ public class CorsConfig {
         // Accept Cookie
         config.setAllowCredentials(true);
 
-        // Allow Frontend URL ( 5173 React + 3000 Spring Boot )
-        config.setAllowedOrigins(Arrays.asList("http://localhost:5173", "http://localhost:3000"));
+        // Allow Frontend URL ( 5173 React + 3000 Spring Boot + VPS IP )
+        config.setAllowedOrigins(Arrays.asList("http://localhost:5173", "http://localhost:3000", "http://103.90.227.73"));
 
         // Accept Header
         config.setAllowedHeaders(Arrays.asList("*"));

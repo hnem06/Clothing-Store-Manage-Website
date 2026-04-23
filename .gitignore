@@ -44,4 +44,8 @@ logs/
 .env
 *.bak
 *.tmp
+*.zip
 plan-*.md
+cmd.txt
+*.bat
+uploads/

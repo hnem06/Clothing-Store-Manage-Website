@@ -4,7 +4,7 @@ import { Row, Col, Select, Input, Slider, Spin, Pagination, Empty, Tag } from 'a
 import { SearchOutlined } from '@ant-design/icons';
 import { getProducts } from '../../api/productApi';
 import { getFlatCategories } from '../../api/categoryApi';
-import { formatVND } from '../../utils/helpers';
+import { formatVND, getImageUrl } from '../../utils/helpers';
 
 export default function Shop() {
   const [products, setProducts] = useState([]);
@@ -83,7 +83,7 @@ export default function Shop() {
                 <Col xs={12} sm={8} md={6} key={p.id}>
                   <div className="product-card" onClick={() => navigate(`/product/${p.slug}`)}>
                     <div className="image-wrapper">
-                      {p.images?.[0] && <img src={p.images[0].imageUrl} alt={p.name} />}
+                      {p.images?.[0] && <img src={getImageUrl(p.images[0].imageUrl)} alt={p.name} />}
                       {p.salePrice && (
                         <span className="sale-badge">-{Math.round((1 - p.salePrice / p.basePrice) * 100)}%</span>
                       )}

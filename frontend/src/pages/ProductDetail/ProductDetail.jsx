@@ -4,7 +4,7 @@ import { Row, Col, Button, Tag, Rate, InputNumber, Spin, message, Breadcrumb, Di
 import { ShoppingCartOutlined, HeartOutlined, CheckOutlined } from '@ant-design/icons';
 import { getProductBySlug } from '../../api/productApi';
 import { addToCart } from '../../api/cartApi';
-import { formatVND, formatSize } from '../../utils/helpers';
+import { formatVND, formatSize, getImageUrl } from '../../utils/helpers';
 import { useAuth } from '../../context/AuthContext';
 
 export default function ProductDetail() {
@@ -64,7 +64,7 @@ export default function ProductDetail() {
           <Col xs={24} md={12}>
             <div style={{ position: 'sticky', top: 88 }}>
               <div style={{ borderRadius: 16, overflow: 'hidden', background: '#f8f8f8', aspectRatio: '3/4', marginBottom: 12 }}>
-                <img src={product.images?.[mainImage]?.imageUrl} alt={product.name}
+                <img src={getImageUrl(product.images?.[mainImage]?.imageUrl)} alt={product.name}
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               </div>
               {product.images?.length > 1 && (
@@ -73,7 +73,7 @@ export default function ProductDetail() {
                     <div key={i} onClick={() => setMainImage(i)}
                       style={{ width: 72, height: 72, borderRadius: 8, overflow: 'hidden', cursor: 'pointer',
                         border: mainImage === i ? '3px solid #6C5CE7' : '3px solid transparent', transition: 'all 0.2s' }}>
-                      <img src={img.imageUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      <img src={getImageUrl(img.imageUrl)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                     </div>
                   ))}
                 </div>
