@@ -1,5 +1,5 @@
-// Backend base URL (without /api)
-export const API_BASE = 'http://103.90.227.73:8088';
+// Backend base URL (without /api) - đọc từ biến môi trường
+export const API_BASE = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8080';
 
 export const getImageUrl = (url) => {
   if (!url) return '';

@@ -43,15 +43,17 @@ server:
 
 app:
   jwt:
-    secret: VGhpc0lzQVZlcnlMb25nU2VjcmV0S2V5Rm9ySldUVG9rZW5HZW5lcmF0aW9uMjAyNg==
-    expiration: 86400000
+    secret: ${JWT_SECRET:change-me-in-production}
+    expiration: ${JWT_EXPIRATION:86400000}
   upload:
-    dir: ./uploads
+    dir: ${UPLOAD_DIR:./uploads}
+  cors:
+    allowed-origins: ${CORS_ORIGINS:http://localhost:5173,http://localhost:3000}
 
 web2m:
-  token: 880a864fe8bc061882b293c27da6e6cbff56871e5150d8dd3e7cf473ead29610
+  token: ${WEB2M_TOKEN:}
   bank:
-    name: ACB
-    bin: "970416"
-    account-number: "1234567890"
-    account-name: "NGUYEN VAN A"
+    name: ${WEB2M_BANK_NAME:ACB}
+    bin: ${WEB2M_BANK_BIN:970416}
+    account-number: ${WEB2M_BANK_ACCOUNT_NUMBER:}
+    account-name: ${WEB2M_BANK_ACCOUNT_NAME:}

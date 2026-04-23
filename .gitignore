@@ -42,6 +42,7 @@ logs/
 
 # === Misc ===
 .env
+!.env.example
 *.bak
 *.tmp
 *.zip
