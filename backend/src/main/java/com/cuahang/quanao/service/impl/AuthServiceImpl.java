@@ -66,6 +66,7 @@ public class AuthServiceImpl {
 
     public static UserResponse toUserResponse(User user) {
         return new UserResponse(user.getId(), user.getEmail(), user.getFullName(),
-            user.getPhone(), user.getAvatarUrl(), user.getRole().name(), user.getIsActive(), user.getLockReason());
+            user.getPhone(), user.getAvatarUrl(), user.getRole().name(), user.getIsActive(), user.getLockReason(),
+            user.getBalance() != null ? user.getBalance() : java.math.BigDecimal.ZERO);
     }
 }

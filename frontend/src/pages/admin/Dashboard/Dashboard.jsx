@@ -26,7 +26,7 @@ export default function Dashboard() {
 
   return (
     <div>
-      <h1 style={{ fontSize: '1.5rem', fontWeight: 700, marginBottom: 24 }}>📊 Dashboard</h1>
+      <h1 style={{ fontSize: '1.5rem', fontWeight: 700, marginBottom: 24 }}>Dashboard</h1>
 
       <Row gutter={[16, 16]} style={{ marginBottom: 32 }}>
         {statCards.map((card, i) => (

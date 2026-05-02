@@ -49,4 +49,9 @@ logs/
 plan-*.md
 cmd.txt
 *.bat
-uploads/
+uploads/
+**/application-local.ymlreadme-preview.html
+
+implementation_plan.md
+readme-preview.html
+abc.txt

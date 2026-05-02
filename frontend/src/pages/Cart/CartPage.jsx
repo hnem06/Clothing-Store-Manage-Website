@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, InputNumber, Empty, Spin, message, Divider } from 'antd';
-import { DeleteOutlined, ShoppingOutlined } from '@ant-design/icons';
+import { DeleteOutlined, ShoppingOutlined, CheckCircleOutlined } from '@ant-design/icons';
 import { getCart, updateCartItem, removeCartItem } from '../../api/cartApi';
 import { formatVND, formatSize, getImageUrl } from '../../utils/helpers';
 
@@ -32,7 +32,7 @@ export default function CartPage() {
   return (
     <div className="section">
       <div className="container" style={{ maxWidth: 900 }}>
-        <h1 style={{ fontSize: '1.8rem', fontWeight: 700, marginBottom: 24 }}>🛒 Giỏ Hàng</h1>
+        <h1 style={{ fontSize: '1.8rem', fontWeight: 700, marginBottom: 24 }}>Giỏ Hàng</h1>
 
         {!cart || cart.items?.length === 0 ? (
           <Empty description="Giỏ hàng trống">
@@ -48,7 +48,7 @@ export default function CartPage() {
                   <div style={{ fontWeight: 600, marginBottom: 4, cursor: 'pointer' }}
                     onClick={() => navigate(`/product/${item.productSlug}`)}>{item.productName}</div>
                   <div style={{ color: '#636E72', fontSize: '0.85rem' }}>
-                    {formatSize(item.size)} / {item.color}
+                    {formatSize(item.size)} / {item.color}d
                   </div>
                   <div style={{ color: '#6C5CE7', fontWeight: 600, marginTop: 4 }}>{formatVND(item.unitPrice)}</div>
                 </div>
@@ -66,8 +66,15 @@ export default function CartPage() {
                 <span style={{ fontSize: '1rem' }}>Tổng cộng ({cart.totalItems} sản phẩm)</span>
                 <span style={{ fontSize: '1.5rem', fontWeight: 700, color: '#6C5CE7' }}>{formatVND(cart.totalAmount)}</span>
               </div>
-              {cart.totalAmount >= 500000 && (
-                <div style={{ color: '#00B894', marginBottom: 12 }}>✅ Miễn phí vận chuyển</div>
+              {cart.totalAmount >= 500000 ? (
+                <div style={{ color: '#00B894', marginBottom: 12, fontWeight: 500 }}><CheckCircleOutlined /> Miễn phí giao hàng</div>
+              ) : (
+                <div style={{ marginBottom: 12 }}>
+                  <div style={{ color: '#e17055', fontWeight: 500 }}>Phí giao hàng: 30.000₫</div>
+                  <div style={{ color: '#636E72', fontSize: '0.85rem', marginTop: 4 }}>
+                    Mua thêm <span style={{ color: '#6C5CE7', fontWeight: 600 }}>{formatVND(500000 - cart.totalAmount)}</span> để được miễn phí giao hàng!
+                  </div>
+                </div>
               )}
               <Button type="primary" size="large" block icon={<ShoppingOutlined />}
                 onClick={() => navigate('/checkout')}

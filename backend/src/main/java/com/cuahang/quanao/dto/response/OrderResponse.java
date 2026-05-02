@@ -9,7 +9,8 @@ public record OrderResponse(
     String shippingAddress, BigDecimal subtotal, BigDecimal shippingFee,
     BigDecimal discountAmount, BigDecimal totalAmount, String status,
     String note, String cancelReason, List<OrderItemResponse> items, PaymentResponse payment,
-    String customerName, String customerEmail, LocalDateTime createdAt
+    String customerName, String customerEmail, LocalDateTime createdAt,
+    BigDecimal refundAmount
 ) {
     public record OrderItemResponse(
         Long id, String productName, String size, String color,

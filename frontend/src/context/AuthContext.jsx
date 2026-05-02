@@ -10,18 +10,25 @@ export function AuthProvider({ children }) {
   });
   const [loading, setLoading] = useState(true);
 
+  const fetchUser = () => {
+    return getMe().then(res => {
+      const u = res.data.data;
+      setUser(u);
+      localStorage.setItem('user', JSON.stringify(u));
+      return u;
+    });
+  };
+
   useEffect(() => {
     const token = localStorage.getItem('token');
     if (token) {
-      getMe().then(res => {
-        const u = res.data.data;
-        setUser(u);
-        localStorage.setItem('user', JSON.stringify(u));
-      }).catch(() => {
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
-        setUser(null);
-      }).finally(() => setLoading(false));
+      fetchUser()
+        .catch(() => {
+          localStorage.removeItem('token');
+          localStorage.removeItem('user');
+          setUser(null);
+        })
+        .finally(() => setLoading(false));
     } else {
       setLoading(false);
     }
@@ -39,14 +46,21 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
+  const refreshUser = () => {
+    const token = localStorage.getItem('token');
+    if (token) return fetchUser().catch(() => {});
+    return Promise.resolve();
+  };
+
   const isAdmin = user?.role === 'ADMIN';
   const isStaff = user?.role === 'STAFF' || user?.role === 'ADMIN';
 
   return (
-    <AuthContext.Provider value={{ user, loading, loginUser, logout, isAdmin, isStaff }}>
+    <AuthContext.Provider value={{ user, loading, loginUser, logout, refreshUser, isAdmin, isStaff }}>
       {children}
     </AuthContext.Provider>
   );
 }
 
 export const useAuth = () => useContext(AuthContext);
+

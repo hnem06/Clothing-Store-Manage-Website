@@ -1,128 +1,295 @@
-# 🏬 Hệ Thống Quản Lý & Bán Quần Áo Online
+# Hệ Thống Quản Lý & Bán Quần Áo Online
 
-> **Mục tiêu**: Xây dựng web application quản lý cửa hàng quần áo với đầy đủ chức năng: quản lý sản phẩm, đơn hàng, khách hàng, kho hàng, khuyến mãi, thống kê doanh thu, và giao diện mua sắm cho khách hàng.
+> **Bài Tập Lớn**: Xây dựng web application quản lý cửa hàng quần áo trực tuyến với đầy đủ chức năng — quản lý sản phẩm, đơn hàng, khách hàng, kho hàng, khuyến mãi, thống kê doanh thu và giao diện mua sắm cho khách hàng.
 
 ---
 
-## 📋 Tổng Quan Công Nghệ
+## Mục Lục
+
+- [Tổng Quan Công Nghệ](#tổng-quan-công-nghệ)
+- [Hướng Dẫn Cài Đặt & Chạy](#hướng-dẫn-cài-đặt--chạy)
+- [Cơ Sở Dữ Liệu](#cơ-sở-dữ-liệu)
+- [Kiến Trúc Backend](#kiến-trúc-backend-spring-boot)
+- [Frontend React](#frontend-react)
+- [Tích Hợp Thanh Toán](#tích-hợp-thanh-toán--web2m-webhook)
+- [Cấu Trúc Project](#cấu-trúc-project-tổng-quan)
+
+---
+
+## Tổng Quan Công Nghệ
 
 | Layer | Technology | Version |
 |-------|-----------|---------|
 | **Backend** | Java + Spring Boot | Java 17, Spring Boot 3.2.5 |
-| **Frontend** | React + Vite | Vite 8.x |
-| **Database** | H2 (file-based, embedded) | — |
-| **ORM** | Spring Data JPA (Hibernate) | — |
-| **Authentication** | Spring Security + JWT (jjwt 0.12.5) | — |
-| **Build Tool** | Maven | — |
-| **UI Library** | Ant Design (antd) | 6.x |
-| **Chart** | Recharts | 3.x |
+| **Frontend** | React + Vite | React 18, Vite 5.x |
+| **Database** | MySQL (XAMPP) | 8.x |
+| **ORM** | Spring Data JPA (Hibernate) | 6.4 |
+| **Authentication** | Spring Security + JWT (jjwt) | 0.12.5 |
+| **Build Tool** | Maven (Maven Wrapper) | 3.9+ |
+| **UI Library** | Ant Design (antd) | 5.x |
+| **Chart** | Recharts | 2.x |
 | **HTTP Client** | Axios | 1.x |
 | **Routing** | React Router DOM | 7.x |
+| **Payment** | Web2M Webhook (VietQR) | — |
 
 ---
 
-## 🚀 Hướng Dẫn Cài Đặt & Chạy
+## Hướng Dẫn Cài Đặt & Chạy
 
-### Yêu Cầu
+### Yêu Cầu Hệ Thống
 
-- **Java 17** trở lên
-- **Node.js 18+** & npm
-- **Maven 3.9+** (hoặc dùng Maven wrapper có sẵn trong project)
+| Phần mềm | Phiên bản | Tải về |
+|-----------|-----------|--------|
+| **Java JDK** | 17 trở lên | [Oracle JDK](https://www.oracle.com/java/technologies/downloads/) hoặc [OpenJDK](https://adoptium.net/) |
+| **Node.js** | 18 trở lên | [nodejs.org](https://nodejs.org/) |
+| **XAMPP** | Mới nhất | [apachefriends.org](https://www.apachefriends.org/) |
+| **Git** | Mới nhất | [git-scm.com](https://git-scm.com/) |
 
-### 1. Clone project
+> Maven **không cần cài riêng** — project đã có sẵn Maven Wrapper (`mvnw`).
+
+---
+
+### Bước 1 — Clone project
 
 ```bash
 git clone https://github.com/hnem06/Clothing-Store-Manage-Website.git
 cd Clothing-Store-Manage-Website
 ```
 
-### 2. Chạy Backend
+---
+
+### Bước 2 — Tạo Database MySQL
+
+1. Mở **XAMPP Control Panel** → Start **MySQL** và **Apache**
+2. Truy cập **PHPMyAdmin** tại `http://localhost/phpmyadmin`
+3. Tạo database mới tên `store` (charset: `utf8mb4_general_ci`)
+
+> Hibernate sẽ tự động tạo toàn bộ bảng khi backend khởi động lần đầu (`ddl-auto: update`).
+
+---
+
+### Bước 3 — Cấu hình Backend
+
+File cấu hình chính: `backend/src/main/resources/application.yml`
+
+**Cấu hình mặc định** (chạy luôn không cần chỉnh):
+
+| Cấu hình | Giá trị mặc định | Ghi chú |
+|-----------|-------------------|---------|
+| MySQL URL | `localhost:3306/store` | Database `store` |
+| MySQL user | `root` (không mật khẩu) | Mặc định XAMPP |
+| Server port | `8088` | Backend API |
+| Upload dir | `./uploads` | Lưu ảnh sản phẩm |
+| JWT expiry | 24 giờ | Token hết hạn |
+
+**Nếu cần tuỳ chỉnh**, tạo file `.env` trong thư mục `backend/`:
 
 ```bash
-cd backend
-mvn spring-boot:run
+cp backend/.env.example backend/.env
 ```
 
-> Backend sẽ chạy tại `http://localhost:8080`
-> H2 Console: `http://localhost:8080/h2-console` (username: `sa`, password: trống)
+Rồi sửa các giá trị trong `backend/.env`:
 
-### 3. Chạy Frontend
+```env
+# JWT Secret (đổi khi deploy production)
+JWT_SECRET=your-secret-key-here
+JWT_EXPIRATION=86400000
+
+# Thư mục lưu ảnh upload
+UPLOAD_DIR=./uploads
+
+# CORS - danh sách URL frontend được phép truy cập
+CORS_ORIGINS=http://localhost:5173,http://localhost:3000
+
+# Web2M Payment (xem Bước 5)
+WEB2M_TOKEN=
+WEB2M_BANK_NAME=ACB
+WEB2M_BANK_BIN=970416
+WEB2M_BANK_ACCOUNT_NUMBER=
+WEB2M_BANK_ACCOUNT_NAME=
+```
+
+---
+
+### Bước 4 — Cấu hình Frontend
+
+File cấu hình: `frontend/.env`
 
 ```bash
+cp frontend/.env.example frontend/.env
+```
+
+Nội dung mặc định (chạy local không cần chỉnh):
+
+```env
+# URL API backend (có /api)
+VITE_API_URL=http://localhost:8088/api
+
+# URL backend (không có /api — dùng để hiển thị ảnh)
+VITE_BACKEND_URL=http://localhost:8088
+```
+
+---
+
+### Bước 5 — Cấu hình Thanh Toán Web2M (Tuỳ chọn)
+
+> Bỏ qua bước này nếu chỉ dùng thanh toán COD.
+> Chi phí : Từ 100.000đ / tháng
+
+Để kích hoạt thanh toán **chuyển khoản ngân hàng tự động**:
+
+1. Đăng ký tài khoản tại [web2m.com](https://web2m.com)
+2. Thêm tài khoản ngân hàng → lấy **API Token**
+3. Cấu hình webhook URL: `http://your-domain/api/webhook/web2m`
+4. Điền thông tin vào `backend/.env`:
+
+```env
+WEB2M_TOKEN=your-api-token-from-web2m
+WEB2M_BANK_NAME=ACB
+WEB2M_BANK_BIN=970416
+WEB2M_BANK_ACCOUNT_NUMBER=1234567890
+WEB2M_BANK_ACCOUNT_NAME=NGUYEN VAN A
+```
+
+| Trường | Mô tả |
+|--------|--------|
+| `WEB2M_TOKEN` | API Token lấy từ web2m.com |
+| `WEB2M_BANK_NAME` | Tên ngân hàng (VD: `ACB`, `VCB`, `MB`) |
+| `WEB2M_BANK_BIN` | Mã BIN ngân hàng ([tra cứu tại đây](https://www.vietqr.io/danh-sach-ngan-hang)) |
+| `WEB2M_BANK_ACCOUNT_NUMBER` | Số tài khoản ngân hàng |
+| `WEB2M_BANK_ACCOUNT_NAME` | Tên chủ tài khoản (viết hoa, không dấu) |
+
+---
+
+### Bước 6 — Chạy Project
+
+#### macOS
+
+```bash
+# Terminal 1 — Backend
+cd backend
+chmod +x mvnw
+./mvnw spring-boot:run
+
+# Terminal 2 — Frontend
 cd frontend
 npm install
 npm run dev
 ```
 
-> Frontend sẽ chạy tại `http://localhost:5173`
+Hoặc nhấp đúp file `run.command`:
+- `backend/run.command` → chạy Backend
+- `frontend/run.command` → chạy Frontend
 
-### Tài khoản mặc định (Seed Data)
+#### Windows
 
-| Role | Email | Password |
-|------|-------|----------|
+```bash
+# Terminal 1 — Backend
+cd backend
+mvnw.cmd spring-boot:run
+
+# Terminal 2 — Frontend
+cd frontend
+npm install
+npm run dev
+```
+
+#### Truy cập
+
+| Dịch vụ | URL |
+|---------|-----|
+| Frontend (giao diện) | `http://localhost:5173` |
+| Backend API | `http://localhost:8088` |
+| PHPMyAdmin | `http://localhost/phpmyadmin` |
+
+---
+
+### Tài Khoản Mặc Định
+
+Hệ thống tự tạo tài khoản seed khi database trống:
+
+| Vai trò | Email | Mật khẩu |
+|---------|-------|-----------|
 | **Admin** | `admin@cuahang.com` | `admin123` |
 | **Staff** | `staff@cuahang.com` | `staff123` |
 | **Customer** | `customer@gmail.com` | `customer123` |
 
+> Đăng nhập Admin: vào `http://localhost:5173/login` → dùng tài khoản Admin → tự động vào trang quản trị.
+
 ---
 
-## 🗄️ Cơ Sở Dữ Liệu — Sơ Đồ Quan Hệ
+### Xử Lý Lỗi Thường Gặp
 
-> Project sử dụng **H2 Database** (embedded, file-based) — không cần cài đặt DB server. File dữ liệu lưu tại `backend/quanao.mv.db`, Hibernate tự tạo schema qua `ddl-auto: update`.
+| Lỗi | Nguyên nhân | Cách sửa |
+|-----|-------------|----------|
+| `Connection refused: localhost:3306` | MySQL chưa chạy | Mở XAMPP → Start MySQL |
+| `Unknown database 'store'` | Chưa tạo database | Vào PHPMyAdmin → tạo database `store` |
+| `EACCES: permission denied` (macOS) | mvnw chưa có quyền | `chmod +x backend/mvnw` |
+| `Port 8088 already in use` | Backend đang chạy rồi | Tắt process cũ hoặc đổi port trong `application.yml` |
+| Ảnh sản phẩm không hiện | Frontend chưa cấu hình backend URL | Kiểm tra `VITE_BACKEND_URL` trong `frontend/.env` |
 
-### ERD
+## Cơ Sở Dữ Liệu
+
+> Database: **MySQL** — `store` @ `localhost:3306`
+> Quản lý: **PHPMyAdmin** tại `http://localhost/phpmyadmin`
+> Schema tự động tạo bởi Hibernate (`ddl-auto: update`)
+
+### Sơ Đồ Quan Hệ (ERD)
 
 ```mermaid
 erDiagram
     users ||--o{ orders : "đặt hàng"
-    users ||--o{ cart_items : "có giỏ hàng"
+    users ||--o{ cart_items : "giỏ hàng"
     users ||--o{ reviews : "đánh giá"
-    users ||--o{ addresses : "có địa chỉ"
-    
+    users ||--o{ addresses : "địa chỉ giao hàng"
+
     categories ||--o{ products : "chứa"
     categories ||--o{ categories : "danh mục con"
-    
-    products ||--o{ product_variants : "có biến thể"
-    products ||--o{ product_images : "có hình ảnh"
+
+    products ||--o{ product_variants : "biến thể"
+    products ||--o{ product_images : "hình ảnh"
     products ||--o{ reviews : "được đánh giá"
-    
+
     product_variants ||--o{ cart_items : "trong giỏ"
     product_variants ||--o{ order_items : "được đặt"
-    product_variants ||--o{ inventory_logs : "ghi log kho"
-    
+    product_variants ||--o{ inventory_logs : "log kho"
+
     orders ||--o{ order_items : "chứa"
     orders ||--o| payments : "thanh toán"
-    
-    promotions ||--o{ promotion_products : "áp dụng cho"
-    products ||--o{ promotion_products : "được khuyến mãi"
+
+    promotions ||--o{ promotion_products : "áp dụng"
+    products ||--o{ promotion_products : "khuyến mãi"
+
+    store_settings }|--|| store_settings : "cấu hình cửa hàng"
 ```
 
-### Danh sách Entity
+### Danh Sách Entity
 
 | Entity | Bảng | Mô tả |
 |--------|------|--------|
-| `User` | `users` | Người dùng (Admin / Staff / Customer) |
-| `Address` | `addresses` | Địa chỉ giao hàng (tỉnh/quận/phường) |
-| `Category` | `categories` | Danh mục sản phẩm (hỗ trợ cha-con) |
-| `Product` | `products` | Sản phẩm (tên, giá, thương hiệu, giới tính...) |
-| `ProductVariant` | `product_variants` | Biến thể (Size + Màu + Tồn kho) |
-| `ProductImage` | `product_images` | Hình ảnh sản phẩm |
+| `User` | `users` | Người dùng — Admin / Staff / Customer |
+| `Address` | `addresses` | Địa chỉ giao hàng (tỉnh / quận / phường / đường) |
+| `Category` | `categories` | Danh mục sản phẩm (hỗ trợ cha – con, có hình ảnh) |
+| `Product` | `products` | Sản phẩm (tên, giá gốc, giá sale, thương hiệu, giới tính…) |
+| `ProductVariant` | `product_variants` | Biến thể: Size + Màu + Số lượng tồn kho |
+| `ProductImage` | `product_images` | Hình ảnh sản phẩm (nhiều ảnh / sản phẩm) |
 | `Order` | `orders` | Đơn hàng |
-| `OrderItem` | `order_items` | Chi tiết đơn hàng (snapshot giá tại thời điểm đặt) |
+| `OrderItem` | `order_items` | Chi tiết đơn — snapshot giá tại thời điểm đặt |
 | `CartItem` | `cart_items` | Giỏ hàng |
-| `Payment` | `payments` | Thanh toán (COD, Bank Transfer) |
-| `Review` | `reviews` | Đánh giá sản phẩm (1–5 sao) |
-| `Promotion` | `promotions` | Mã khuyến mãi |
-| `InventoryLog` | `inventory_logs` | Lịch sử nhập/xuất kho |
+| `Payment` | `payments` | Thanh toán (COD / Chuyển khoản) |
+| `Review` | `reviews` | Đánh giá sản phẩm (1–5 ⭐) |
+| `Promotion` | `promotions` | Mã khuyến mãi (% hoặc cố định) |
+| `InventoryLog` | `inventory_logs` | Lịch sử nhập / xuất / điều chỉnh kho |
+| `StoreSetting` | `store_settings` | Cấu hình cửa hàng (địa chỉ, hotline, MXH, bản quyền) |
 
-### Luồng trạng thái đơn hàng
+### Luồng Trạng Thái Đơn Hàng
 
 ```mermaid
 stateDiagram-v2
-    [*] --> PENDING_PAYMENT: Đặt hàng (Bank Transfer)
+    [*] --> PENDING_PAYMENT: Đặt hàng (Chuyển khoản)
     [*] --> PENDING: Đặt hàng (COD)
-    PENDING_PAYMENT --> PENDING: Thanh toán thành công (Webhook)
-    PENDING_PAYMENT --> CANCELLED: Hết thời gian thanh toán
+    PENDING_PAYMENT --> PENDING: Thanh toán thành công
+    PENDING_PAYMENT --> CANCELLED: Hết thời gian / Hủy
     PENDING --> CONFIRMED: Admin xác nhận
     PENDING --> CANCELLED: Hủy đơn
     CONFIRMED --> PROCESSING: Đang xử lý
@@ -136,29 +303,31 @@ stateDiagram-v2
 
 ---
 
-## 🏗️ Kiến Trúc Backend (Spring Boot)
+## ⚙ Kiến Trúc Backend (Spring Boot)
 
 ### Cấu Trúc Thư Mục
 
 ```
 backend/
 ├── pom.xml
+├── mvnw / mvnw.cmd                          ← Maven Wrapper
+├── run.command                               ← Script chạy trên macOS
 ├── src/main/java/com/cuahang/quanao/
-│   ├── QuanAoApplication.java              ← Entry point
+│   ├── QuanAoApplication.java               ← Entry point
 │   │
-│   ├── config/                             ← CẤU HÌNH
-│   │   ├── SecurityConfig.java             ← Spring Security filter chain
-│   │   ├── CorsConfig.java                 ← CORS cho frontend
-│   │   ├── DataInitializer.java            ← Seed data (admin account, demo data)
-│   │   ├── Web2mProperties.java            ← Cấu hình webhook thanh toán
-│   │   └── WebMvcConfig.java               ← Static resource mapping
+│   ├── config/
+│   │   ├── SecurityConfig.java              ← Spring Security filter chain
+│   │   ├── CorsConfig.java                  ← CORS cho frontend
+│   │   ├── DataInitializer.java             ← Seed data (tài khoản mặc định)
+│   │   ├── Web2mProperties.java             ← Cấu hình webhook thanh toán
+│   │   └── WebMvcConfig.java                ← Static resource mapping (/uploads)
 │   │
-│   ├── security/                           ← BẢO MẬT JWT
-│   │   ├── JwtTokenProvider.java           ← Tạo & validate JWT token
-│   │   ├── JwtAuthenticationFilter.java    ← Filter xác thực request
-│   │   └── CustomUserDetailsService.java   ← Load user từ DB
+│   ├── security/
+│   │   ├── JwtTokenProvider.java            ← Tạo & validate JWT token
+│   │   ├── JwtAuthenticationFilter.java     ← Filter xác thực mỗi request
+│   │   └── CustomUserDetailsService.java    ← Load user từ DB
 │   │
-│   ├── entity/                             ← ENTITY (JPA)
+│   ├── entity/                              ← JPA Entities
 │   │   ├── User.java
 │   │   ├── Address.java
 │   │   ├── Category.java
@@ -171,107 +340,99 @@ backend/
 │   │   ├── Payment.java
 │   │   ├── Review.java
 │   │   ├── Promotion.java
-│   │   └── InventoryLog.java
+│   │   ├── InventoryLog.java
+│   │   └── StoreSetting.java
 │   │
 │   ├── enums/
-│   │   ├── Role.java                       ← ADMIN, STAFF, CUSTOMER
-│   │   ├── Gender.java                     ← NAM, NU, UNISEX
-│   │   ├── ProductSize.java                ← XS → XXXL, FREE
-│   │   ├── OrderStatus.java                ← PENDING_PAYMENT, PENDING, CONFIRMED...
-│   │   ├── PaymentMethod.java              ← COD, BANK_TRANSFER, MOMO, VNPAY
-│   │   ├── PaymentStatus.java              ← PENDING, COMPLETED, FAILED, REFUNDED
-│   │   ├── DiscountType.java               ← PERCENTAGE, FIXED_AMOUNT
-│   │   └── InventoryType.java              ← IMPORT, EXPORT, ADJUSTMENT, RETURN
+│   │   ├── Role.java                        ← ADMIN, STAFF, CUSTOMER
+│   │   ├── Gender.java                      ← NAM, NU, UNISEX
+│   │   ├── ProductSize.java                 ← XS → XXXL, FREE
+│   │   ├── OrderStatus.java                 ← PENDING_PAYMENT → DELIVERED
+│   │   ├── PaymentMethod.java               ← COD, BANK_TRANSFER
+│   │   ├── PaymentStatus.java               ← PENDING, COMPLETED, FAILED, REFUNDED
+│   │   ├── DiscountType.java                ← PERCENTAGE, FIXED_AMOUNT
+│   │   └── InventoryType.java               ← IMPORT, EXPORT, ADJUSTMENT, RETURN
 │   │
-│   ├── repository/                         ← REPOSITORY (Spring Data JPA)
-│   │   ├── UserRepository.java
-│   │   ├── AddressRepository.java
-│   │   ├── CategoryRepository.java
-│   │   ├── ProductRepository.java
-│   │   ├── ProductVariantRepository.java
-│   │   ├── ProductImageRepository.java
-│   │   ├── OrderRepository.java
-│   │   ├── OrderItemRepository.java
-│   │   ├── CartItemRepository.java
-│   │   ├── PaymentRepository.java
-│   │   ├── ReviewRepository.java
-│   │   ├── PromotionRepository.java
-│   │   └── InventoryLogRepository.java
+│   ├── repository/                          ← Spring Data JPA Repositories
 │   │
 │   ├── dto/
-│   │   ├── request/
+│   │   ├── request/                         ← Request DTOs
 │   │   │   ├── LoginRequest.java
 │   │   │   ├── RegisterRequest.java
 │   │   │   ├── ProductRequest.java
 │   │   │   ├── OrderRequest.java
+│   │   │   ├── StoreSettingRequest.java
 │   │   │   └── CartItemRequest.java
-│   │   └── response/
-│   │       ├── ApiResponse.java            ← Generic response wrapper
+│   │   └── response/                        ← Response DTOs
+│   │       ├── ApiResponse.java             ← Generic wrapper {success, message, data}
 │   │       ├── JwtResponse.java
 │   │       ├── ProductResponse.java
 │   │       ├── OrderResponse.java
 │   │       ├── CartResponse.java
 │   │       ├── CategoryResponse.java
 │   │       ├── UserResponse.java
+│   │       ├── StoreSettingResponse.java
 │   │       ├── DashboardStats.java
 │   │       └── PagedResponse.java
 │   │
-│   ├── service/
-│   │   └── impl/
-│   │       ├── AuthServiceImpl.java        ← Đăng nhập, đăng ký, JWT
-│   │       ├── ProductServiceImpl.java     ← CRUD sản phẩm + variants
-│   │       ├── OrderServiceImpl.java       ← Đặt hàng, quản lý đơn hàng
-│   │       ├── CartServiceImpl.java        ← Giỏ hàng
-│   │       ├── CategoryServiceImpl.java    ← Quản lý danh mục
-│   │       ├── DashboardServiceImpl.java   ← Thống kê doanh thu
-│   │       └── WebhookService.java         ← Xử lý webhook thanh toán Web2M
+│   ├── service/impl/
+│   │   ├── AuthServiceImpl.java             ← Đăng nhập, đăng ký, JWT
+│   │   ├── ProductServiceImpl.java          ← CRUD sản phẩm + biến thể
+│   │   ├── OrderServiceImpl.java            ← Đặt hàng, cập nhật trạng thái
+│   │   ├── CartServiceImpl.java             ← Giỏ hàng
+│   │   ├── CategoryServiceImpl.java         ← Danh mục + upload ảnh
+│   │   ├── DashboardServiceImpl.java        ← Thống kê doanh thu
+│   │   ├── StoreSettingServiceImpl.java     ← Cài đặt cửa hàng
+│   │   └── WebhookService.java              ← Xử lý webhook thanh toán
 │   │
-│   ├── controller/                         ← REST CONTROLLERS
-│   │   ├── AuthController.java
-│   │   ├── ProductController.java
-│   │   ├── OrderController.java
-│   │   ├── CartController.java
-│   │   ├── CategoryController.java
-│   │   ├── UserController.java
-│   │   ├── AddressController.java
-│   │   ├── DashboardController.java
-│   │   └── WebhookController.java          ← Webhook nhận thông báo thanh toán
+│   ├── controller/
+│   │   ├── AuthController.java              ← /api/auth
+│   │   ├── ProductController.java           ← /api/products
+│   │   ├── OrderController.java             ← /api/orders
+│   │   ├── CartController.java              ← /api/cart
+│   │   ├── CategoryController.java          ← /api/categories
+│   │   ├── UserController.java              ← /api/users
+│   │   ├── AddressController.java           ← /api/addresses
+│   │   ├── DashboardController.java         ← /api/dashboard
+│   │   ├── StoreSettingController.java      ← /api/store-settings
+│   │   ├── UploadController.java            ← /api/upload
+│   │   └── WebhookController.java           ← /api/webhook/web2m
 │   │
-│   └── exception/                          ← XỬ LÝ LỖI
+│   └── exception/
 │       ├── GlobalExceptionHandler.java
 │       ├── ResourceNotFoundException.java
 │       ├── BadRequestException.java
 │       └── InsufficientStockException.java
 │
 └── src/main/resources/
-    └── application.yml
+    └── application.yml                      ← Cấu hình DB, JWT, CORS, Upload
 ```
-
----
 
 ### REST API Endpoints
 
 | Prefix | Controller | Mô tả | Auth |
 |--------|-----------|--------|------|
 | `/api/auth` | AuthController | Đăng nhập, đăng ký | Public |
-| `/api/products` | ProductController | CRUD sản phẩm | Public (GET), STAFF+ (CUD) |
-| `/api/categories` | CategoryController | CRUD danh mục | Public (GET), ADMIN (CUD) |
-| `/api/orders` | OrderController | Đặt hàng, quản lý ĐH | CUSTOMER+, STAFF+ |
+| `/api/products` | ProductController | CRUD sản phẩm, biến thể, ảnh | Public (GET) · STAFF+ (CUD) |
+| `/api/categories` | CategoryController | CRUD danh mục + upload ảnh | Public (GET) · ADMIN (CUD) |
+| `/api/orders` | OrderController | Đặt hàng, quản lý đơn hàng | CUSTOMER+ · STAFF+ |
 | `/api/cart` | CartController | Giỏ hàng | CUSTOMER |
-| `/api/users` | UserController | Quản lý users | ADMIN |
-| `/api/addresses` | AddressController | Quản lý địa chỉ giao hàng | CUSTOMER |
-| `/api/dashboard` | DashboardController | Thống kê | ADMIN |
-| `/api/webhook` | WebhookController | Webhook thanh toán (Web2M) | Public (IP-verified) |
+| `/api/users` | UserController | Quản lý tài khoản | ADMIN |
+| `/api/addresses` | AddressController | Địa chỉ giao hàng | CUSTOMER |
+| `/api/dashboard` | DashboardController | Thống kê doanh thu | ADMIN |
+| `/api/store-settings` | StoreSettingController | Cấu hình cửa hàng | Public (GET) · ADMIN (PUT) |
+| `/api/upload` | UploadController | Upload hình ảnh | Authenticated |
+| `/api/webhook/web2m` | WebhookController | Webhook thanh toán | Bearer Token |
 
-### Phân quyền (Roles)
+### Phân Quyền
 
-| Role | Quyền |
-|------|-------|
-| `ADMIN` | Toàn quyền: CRUD users, sản phẩm, đơn hàng, KM, thống kê, kho |
+| Vai trò | Quyền hạn |
+|---------|-----------|
+| `ADMIN` | Toàn quyền — quản lý users, sản phẩm, đơn hàng, khuyến mãi, kho, thống kê, cài đặt |
 | `STAFF` | Quản lý sản phẩm, đơn hàng, kho hàng |
-| `CUSTOMER` | Xem SP, giỏ hàng, đặt hàng, đánh giá, quản lý profile & địa chỉ |
+| `CUSTOMER` | Mua sắm, giỏ hàng, đặt hàng, đánh giá, quản lý profile & địa chỉ |
 
-### Luồng xác thực JWT
+### Luồng Xác Thực JWT
 
 ```mermaid
 sequenceDiagram
@@ -286,26 +447,28 @@ sequenceDiagram
     Filter->>Controller: Authenticated Request
     Controller->>Service: Business Logic
     Service->>DB: Data Access
-    DB-->>Client: Response
+    DB-->>Client: JSON Response
 ```
 
 ---
 
-## 🎨 Frontend React — Cấu Trúc
+## Frontend React
 
-### Cấu trúc thư mục
+### Cấu Trúc Thư Mục
 
 ```
 frontend/
 ├── index.html
 ├── package.json
 ├── vite.config.js
+├── run.command                       ← Script chạy trên macOS
+├── .env                              ← VITE_API_URL, VITE_BACKEND_URL
 ├── src/
-│   ├── main.jsx                    ← Entry point
-│   ├── App.jsx                     ← Router setup
+│   ├── main.jsx                      ← Entry point
+│   ├── App.jsx                       ← React Router setup
 │   │
-│   ├── api/                        ← Axios config + API calls
-│   │   ├── axiosClient.js          ← Base Axios instance + interceptors
+│   ├── api/                          ← Axios + API modules
+│   │   ├── axiosClient.js            ← Base instance + interceptors
 │   │   ├── authApi.js
 │   │   ├── productApi.js
 │   │   ├── orderApi.js
@@ -313,66 +476,74 @@ frontend/
 │   │   ├── categoryApi.js
 │   │   ├── addressApi.js
 │   │   ├── userApi.js
-│   │   └── dashboardApi.js
+│   │   ├── dashboardApi.js
+│   │   └── settingApi.js
 │   │
 │   ├── components/
-│   │   └── Layout/                 ← Layout chung (Navbar, Sidebar, Footer)
+│   │   └── Layout/                   ← Navbar, Sidebar, Footer
 │   │
 │   ├── pages/
-│   │   ├── Home/                   ← Trang chủ
-│   │   ├── Shop/                   ← Cửa hàng (lọc, tìm kiếm, phân trang)
-│   │   ├── ProductDetail/          ← Chi tiết sản phẩm
-│   │   ├── Cart/                   ← Giỏ hàng
-│   │   ├── Checkout/               ← Thanh toán
-│   │   ├── Payment/                ← Trang thanh toán (QR chuyển khoản)
-│   │   ├── OrderHistory/           ← Lịch sử đơn hàng
-│   │   ├── Login/                  ← Đăng nhập
-│   │   ├── Register/               ← Đăng ký
-│   │   └── admin/                  ← Admin Panel
-│   │       ├── Dashboard/          ← Thống kê tổng quan, biểu đồ
-│   │       ├── Products/           ← CRUD sản phẩm
-│   │       ├── Orders/             ← Quản lý đơn hàng
-│   │       ├── Categories/         ← Quản lý danh mục
-│   │       └── Users/              ← Quản lý users
+│   │   ├── Home/                     ← Trang chủ — banner, danh mục, SP nổi bật
+│   │   ├── Shop/                     ← Cửa hàng — lọc, tìm kiếm, phân trang
+│   │   ├── ProductDetail/            ← Chi tiết SP — ảnh, size/màu, đánh giá
+│   │   ├── Cart/                     ← Giỏ hàng
+│   │   ├── Checkout/                 ← Thanh toán — địa chỉ, mã KM, phương thức
+│   │   ├── Payment/                  ← QR chuyển khoản ngân hàng
+│   │   ├── OrderHistory/             ← Lịch sử đơn hàng
+│   │   ├── Login/                    ← Đăng nhập
+│   │   ├── Register/                 ← Đăng ký
+│   │   ├── Maintenance/              ← Trang bảo trì (khi admin tắt website)
+│   │   └── admin/
+│   │       ├── Dashboard/            ← Thống kê tổng quan, biểu đồ doanh thu
+│   │       ├── Products/             ← CRUD sản phẩm + biến thể + ảnh
+│   │       ├── Orders/               ← Quản lý đơn hàng, cập nhật trạng thái
+│   │       ├── Categories/           ← Quản lý danh mục + upload ảnh
+│   │       ├── Users/                ← Quản lý người dùng, khóa/mở tài khoản
+│   │       └── Settings/             ← Cài đặt cửa hàng (địa chỉ, hotline, MXH)
 │   │
 │   ├── context/
-│   │   └── AuthContext.jsx         ← Auth state management
+│   │   └── AuthContext.jsx           ← Auth state management (JWT, user info)
 │   │
 │   ├── utils/
-│   │   └── helpers.js              ← Format VNĐ, date, etc.
+│   │   └── helpers.js                ← Format VNĐ, image URL, trạng thái…
 │   │
 │   └── styles/
-│       └── index.css               ← Global CSS
+│       └── index.css                 ← Global CSS (design system)
 ```
 
-### Các trang chính
+### Các Trang Chính
 
 | Trang | Route | Mô tả |
 |-------|-------|--------|
-| **Trang chủ** | `/` | Banner, SP nổi bật, danh mục |
-| **Cửa hàng** | `/shop` | Lọc + Tìm kiếm SP, phân trang |
-| **Chi tiết SP** | `/product/:slug` | Ảnh, mô tả, chọn size/màu, đánh giá |
-| **Giỏ hàng** | `/cart` | Danh sách items, cập nhật SL |
-| **Thanh toán** | `/checkout` | Chọn địa chỉ, mã KM, phương thức TT |
-| **Thanh toán QR** | `/payment/:orderId` | QR chuyển khoản ngân hàng |
-| **Lịch sử ĐH** | `/orders` | Danh sách đơn hàng của customer |
-| **Đăng nhập** | `/login` | Đăng nhập |
-| **Đăng ký** | `/register` | Đăng ký tài khoản |
-| **Admin Dashboard** | `/admin` | Thống kê tổng quan, biểu đồ |
-| **Admin Sản phẩm** | `/admin/products` | CRUD sản phẩm + variants |
-| **Admin Đơn hàng** | `/admin/orders` | Quản lý, cập nhật trạng thái ĐH |
-| **Admin Danh mục** | `/admin/categories` | CRUD danh mục |
-| **Admin Users** | `/admin/users` | Quản lý người dùng |
+| Trang chủ | `/` | Hero banner, danh mục (ảnh), sản phẩm nổi bật |
+| Cửa hàng | `/shop` | Lọc theo danh mục / giá / giới tính, tìm kiếm, phân trang |
+| Chi tiết SP | `/product/:slug` | Gallery ảnh, chọn size & màu, đánh giá, SP liên quan |
+| Giỏ hàng | `/cart` | Danh sách sản phẩm, cập nhật số lượng, xóa |
+| Thanh toán | `/checkout` | Chọn địa chỉ, nhập mã khuyến mãi, chọn phương thức |
+| Thanh toán QR | `/payment/:orderId` | Mã QR chuyển khoản VietQR, auto-polling |
+| Lịch sử ĐH | `/orders` | Danh sách đơn hàng, theo dõi trạng thái |
+| Đăng nhập | `/login` | Đăng nhập bằng email/password |
+| Đăng ký | `/register` | Đăng ký tài khoản mới |
+| Bảo trì | `/maintenance` | Hiển thị khi admin tắt website |
+| Admin Dashboard | `/admin` | Thống kê tổng quan, biểu đồ doanh thu theo ngày/tháng |
+| Admin Sản phẩm | `/admin/products` | CRUD sản phẩm, quản lý biến thể & ảnh |
+| Admin Đơn hàng | `/admin/orders` | Xem, xác nhận, cập nhật trạng thái đơn |
+| Admin Danh mục | `/admin/categories` | CRUD danh mục cha – con, upload ảnh danh mục |
+| Admin Users | `/admin/users` | Quản lý tài khoản, khóa/mở, phân quyền |
+| Admin Cài đặt | `/admin/settings` | Địa chỉ, hotline, email, MXH, bật/tắt website |
 
 ---
 
-## 💳 Tích Hợp Thanh Toán — Web2M Webhook
+## Tích Hợp Thanh Toán — Web2M Webhook
 
 Hệ thống hỗ trợ **2 phương thức thanh toán**:
-- **COD** (Thanh toán khi nhận hàng) — đơn hàng tạo với trạng thái `PENDING`
-- **Chuyển khoản ngân hàng** — đơn hàng tạo với trạng thái `PENDING_PAYMENT`, tự động xác nhận qua webhook
 
-### Luồng thanh toán chuyển khoản
+| Phương thức | Trạng thái ban đầu | Xác nhận |
+|-------------|-------------------|----------|
+| **COD** — Thanh toán khi nhận hàng | `PENDING` | Thủ công (admin) |
+| **Chuyển khoản** — QR VietQR | `PENDING_PAYMENT` | Tự động qua Webhook |
+
+### Luồng Thanh Toán Chuyển Khoản
 
 ```mermaid
 sequenceDiagram
@@ -383,39 +554,46 @@ sequenceDiagram
 
     U->>FE: Chọn "Chuyển khoản" & Đặt hàng
     FE->>BE: POST /api/orders (paymentMethod=BANK_TRANSFER)
-    BE->>FE: Order (status=PENDING_PAYMENT, bankInfo, QR)
-    FE->>U: Hiển thị thông tin chuyển khoản + QR VietQR
+    BE->>FE: Order (PENDING_PAYMENT + bankInfo + QR)
+    FE->>U: Hiển thị QR VietQR + thông tin chuyển khoản
     Note over U: Khách chuyển khoản qua app ngân hàng
     W2M->>BE: POST /api/webhook/web2m (Bearer Token)
-    BE->>BE: Xác thực token, match orderCode trong nội dung CK
-    BE->>BE: Cập nhật Payment → COMPLETED, Order → PENDING
+    BE->>BE: Xác thực token → match mã đơn → kiểm tra số tiền
+    BE->>BE: Payment → COMPLETED, Order → PENDING
     FE->>BE: Polling GET /api/orders/{id} mỗi 5s
-    BE->>FE: Order với payment.status=COMPLETED
-    FE->>U: Hiển thị "Thanh toán thành công!"
+    BE->>FE: payment.status = COMPLETED
+    FE->>U: "Thanh toán thành công!"
 ```
 
-### Chi tiết xử lý
+### Chi Tiết Xử Lý
 
-1. **Tạo đơn**: Khi khách chọn `BANK_TRANSFER`, đơn hàng được tạo với `status = PENDING_PAYMENT` và `payment.status = PENDING`
-2. **Hiển thị QR**: Frontend hiển thị mã QR VietQR với số tiền và nội dung chuyển khoản là mã đơn hàng (VD: `DH-20260423-001`)
-3. **Webhook xác nhận**: Khi tiền về tài khoản, Web2M gửi POST request tới `/api/webhook/web2m`. Backend xác thực Bearer Token, parse nội dung giao dịch để tìm mã đơn hàng, kiểm tra số tiền khớp → cập nhật trạng thái
-4. **Polling**: Frontend polling trạng thái đơn hàng mỗi 5 giây. Khi phát hiện thanh toán thành công → hiển thị thông báo
-5. **Đổi phương thức**: Khách có thể đổi từ chuyển khoản sang COD khi đơn đang ở trạng thái `PENDING_PAYMENT`
+1. **Tạo đơn** — Khi khách chọn chuyển khoản, đơn hàng được tạo với `PENDING_PAYMENT` và `payment.status = PENDING`
+2. **Hiển thị QR** — Frontend sinh mã QR VietQR với số tiền + nội dung chuyển khoản = mã đơn hàng (VD: `DH-20260502-001`)
+3. **Webhook** — Khi tiền về tài khoản, Web2M gửi POST đến `/api/webhook/web2m`. Backend xác thực Bearer Token, tìm mã đơn trong nội dung giao dịch, kiểm tra số tiền → cập nhật trạng thái
+4. **Polling** — Frontend tự polling trạng thái mỗi 5 giây. Khi phát hiện thanh toán thành công → hiển thị thông báo
+5. **Đổi phương thức** — Khách có thể chuyển từ chuyển khoản sang COD khi đơn đang ở `PENDING_PAYMENT`
 
 ---
 
-## 📁 Cấu Trúc Project Tổng Quan
+## Cấu Trúc Project Tổng Quan
 
 ```
 Clothing-Store-Manage-Website/
-├── backend/                ← Spring Boot REST API
-├── frontend/               ← React + Vite SPA
+├── backend/                  ← Spring Boot REST API (Java 17)
+│   ├── src/
+│   ├── pom.xml
+│   ├── mvnw                  ← Maven Wrapper
+│   └── run.command           ← Script chạy macOS
+├── frontend/                 ← React + Vite SPA
+│   ├── src/
+│   ├── package.json
+│   └── run.command           ← Script chạy macOS
 ├── .gitignore
 └── README.md
 ```
 
 ---
 
-## 📄 License
+## License
 
 This project is for educational purposes.

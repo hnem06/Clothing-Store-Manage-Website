@@ -39,7 +39,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/products/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/categories/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/reviews/**").permitAll()
-                        .requestMatchers("/h2-console/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/settings/public").permitAll()
                         .requestMatchers("/uploads/**").permitAll()
 
                         // Admin endpoints
@@ -58,7 +58,6 @@ public class SecurityConfig {
 
                         // Authenticated endpoints
                         .anyRequest().authenticated())
-                .headers(headers -> headers.frameOptions(fo -> fo.sameOrigin()))
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();

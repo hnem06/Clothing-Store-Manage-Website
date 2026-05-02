@@ -4,7 +4,7 @@ import { UserOutlined, LockOutlined, UnlockOutlined, SearchOutlined } from '@ant
 import { getUsers, toggleUserActive } from '../../../api/userApi';
 
 const roleColor = { ADMIN: 'red', STAFF: 'blue', CUSTOMER: 'green' };
-const roleLabel = { ADMIN: '🛡️ Admin', STAFF: '👔 Nhân viên', CUSTOMER: '🛍️ Khách hàng' };
+const roleLabel = { ADMIN: '🛡️ Admin', STAFF: '👔 Nhân viên', CUSTOMER: 'Khách hàng' };
 
 export default function AdminUsers() {
   const [users, setUsers] = useState([]);
@@ -111,7 +111,7 @@ export default function AdminUsers() {
           </Tooltip>
           {r.lockReason && !r.isActive && (
             <Tooltip title={`Lý do: ${r.lockReason}`}>
-              <Tag color="orange" style={{ cursor: 'help' }}>📋 Xem lý do</Tag>
+              <Tag color="orange" style={{ cursor: 'help' }}>Xem lý do</Tag>
             </Tooltip>
           )}
         </Space>
@@ -122,7 +122,7 @@ export default function AdminUsers() {
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
-        <h1 style={{ fontSize: '1.5rem', fontWeight: 700 }}>👥 Quản Lý Người Dùng</h1>
+        <h1 style={{ fontSize: '1.5rem', fontWeight: 700 }}>Quản Lý Người Dùng</h1>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
           <Space>
             <Tag color="red">Admin: {users.filter(u => u.role === 'ADMIN').length}</Tag>

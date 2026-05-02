@@ -35,13 +35,13 @@ public class CategoryServiceImpl {
         return toResponse(cat);
     }
 
-    public CategoryResponse create(String name, String description, Long parentId) {
+    public CategoryResponse create(String name, String description, Long parentId, String imageUrl) {
         String slug = toSlug(name);
         if (categoryRepository.existsBySlug(slug)) {
             slug = slug + "-" + System.currentTimeMillis();
         }
         Category cat = Category.builder()
-            .name(name).slug(slug).description(description)
+            .name(name).slug(slug).description(description).imageUrl(imageUrl)
             .isActive(true).sortOrder(0).build();
         if (parentId != null) {
             Category parent = categoryRepository.findById(parentId)
@@ -52,11 +52,14 @@ public class CategoryServiceImpl {
         return toResponse(cat);
     }
 
-    public CategoryResponse update(Long id, String name, String description) {
+    public CategoryResponse update(Long id, String name, String description, String imageUrl) {
         Category cat = categoryRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Danh mục", id));
         cat.setName(name);
         cat.setDescription(description);
+        if (imageUrl != null) {
+            cat.setImageUrl(imageUrl);
+        }
         categoryRepository.save(cat);
         return toResponse(cat);
     }

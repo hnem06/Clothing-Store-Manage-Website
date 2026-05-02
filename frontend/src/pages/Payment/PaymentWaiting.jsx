@@ -68,7 +68,7 @@ export default function PaymentWaiting() {
 
   const handleChangeToCOD = () => {
     Modal.confirm({
-      title: '🔄 Đổi phương thức thanh toán',
+      title: 'Đổi phương thức thanh toán',
       content: 'Đổi sang thanh toán khi nhận hàng (COD)? Đơn hàng sẽ chuyển sang trạng thái chờ xác nhận.',
       okText: 'Đổi sang COD',
       cancelText: 'Giữ chuyển khoản',
@@ -89,7 +89,7 @@ export default function PaymentWaiting() {
 
   const handleCancel = () => {
     Modal.confirm({
-      title: '❌ Hủy đơn hàng',
+      title: 'Hủy đơn hàng',
       content: 'Bạn có chắc chắn muốn hủy đơn hàng này?',
       okText: 'Xác nhận hủy',
       okButtonProps: { danger: true },
@@ -124,7 +124,7 @@ export default function PaymentWaiting() {
         <div className="container" style={{ maxWidth: 600 }}>
           <Result
             status="success"
-            title="Thanh toán thành công! 🎉"
+            title="Thanh toán thành công! "
             subTitle={`Đơn hàng ${order?.orderCode} đã được xác nhận thanh toán.`}
             extra={[
               <Button type="primary" key="orders" onClick={() => navigate('/orders')}>
@@ -181,7 +181,7 @@ export default function PaymentWaiting() {
           background: 'white', borderRadius: 16, padding: 24, marginBottom: 20,
           boxShadow: '0 2px 12px rgba(0,0,0,0.06)'
         }}>
-          <h3 style={{ margin: '0 0 16px', fontSize: '1rem' }}>📋 Thông tin chuyển khoản</h3>
+          <h3 style={{ margin: '0 0 16px', fontSize: '1rem' }}>Thông tin chuyển khoản</h3>
 
           {[
             { label: 'Ngân hàng', value: bankInfo?.bankName },

@@ -45,7 +45,7 @@ export default function Shop() {
     <div className="section">
       <div className="container">
         <div style={{ marginBottom: 32 }}>
-          <h1 style={{ fontSize: '1.8rem', fontWeight: 700, marginBottom: 24 }}>🛍️ Cửa Hàng</h1>
+          <h1 style={{ fontSize: '1.8rem', fontWeight: 700, marginBottom: 24 }}>Cửa Hàng</h1>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, background: 'white', padding: 20, borderRadius: 12, boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>
             <Input prefix={<SearchOutlined />} placeholder="Tìm kiếm sản phẩm..." value={keyword}
               onChange={e => updateFilter('keyword', e.target.value)} style={{ width: 240, borderRadius: 8 }} allowClear />

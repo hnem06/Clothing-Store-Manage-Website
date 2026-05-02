@@ -88,7 +88,7 @@ export default function AdminProducts() {
     { title: 'Tên sản phẩm', dataIndex: 'name', render: (t, r) => <div><div style={{ fontWeight: 600 }}>{t}</div><div style={{ fontSize: '0.8rem', color: '#636E72' }}>{r.categoryName}</div></div> },
     { title: 'Giá', dataIndex: 'basePrice', render: (p, r) => <div>{r.salePrice ? <><span style={{ color: '#e17055' }}>{formatVND(r.salePrice)}</span><br/><s style={{ color: '#b2bec3', fontSize: '0.8rem' }}>{formatVND(p)}</s></> : formatVND(p)}</div> },
     { title: 'Tồn kho', dataIndex: 'totalStock', render: v => <Tag color={v > 10 ? 'green' : v > 0 ? 'orange' : 'red'}>{v}</Tag> },
-    { title: 'Nổi bật', dataIndex: 'isFeatured', render: v => v ? <Tag color="purple">⭐ Nổi bật</Tag> : '-' },
+    { title: 'Nổi bật', dataIndex: 'isFeatured', render: v => v ? <Tag color="purple">Nổi bật</Tag> : '-' },
     { title: '', key: 'actions', width: 100, render: (_, r) => (
       <Space>
         <Button type="text" danger icon={<DeleteOutlined />} onClick={() => handleDelete(r.id)} />
@@ -99,7 +99,7 @@ export default function AdminProducts() {
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
-        <h1 style={{ fontSize: '1.5rem', fontWeight: 700 }}>📦 Quản Lý Sản Phẩm</h1>
+        <h1 style={{ fontSize: '1.5rem', fontWeight: 700 }}>Quản Lý Sản Phẩm</h1>
         <Button type="primary" icon={<PlusOutlined />} onClick={() => setModalOpen(true)} style={{ borderRadius: 8 }}>
           Thêm sản phẩm
         </Button>

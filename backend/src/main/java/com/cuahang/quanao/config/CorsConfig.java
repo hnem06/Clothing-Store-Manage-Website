@@ -14,7 +14,7 @@ import java.util.List;
 @Configuration
 public class CorsConfig {
 
-    @Value("${app.cors.allowed-origins:http://localhost:5173,http://localhost:3000}")
+    @Value("${app.cors.allowed-origins:http://localhost:5173,http://localhost:3000,http://103.90.227.73:8088, http://103.90.227.73}")
     private String allowedOrigins;
 
     // Tạo bean CorsFilter xử lí Cross-Origin Resource Sharing
@@ -27,8 +27,8 @@ public class CorsConfig {
         // Accept Cookie
         config.setAllowCredentials(true);
 
-        // Allow Frontend URL (đọc từ biến môi trường CORS_ORIGINS)
-        config.setAllowedOrigins(Arrays.asList(allowedOrigins.split(",")));
+        // Allow Frontend URL (Sử dụng Pattern để cho phép mọi domain Ngrok)
+        config.setAllowedOriginPatterns(Arrays.asList("*"));
 
         // Accept Header
         config.setAllowedHeaders(Arrays.asList("*"));

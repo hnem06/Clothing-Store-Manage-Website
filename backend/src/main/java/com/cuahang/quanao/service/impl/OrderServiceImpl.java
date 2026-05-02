@@ -32,6 +32,7 @@ public class OrderServiceImpl {
     private final AddressRepository addressRepository;
     private final CartItemRepository cartItemRepository;
     private final PromotionRepository promotionRepository;
+    private final UserRepository userRepository;
     private final Web2mProperties web2mProperties;
 
     @Transactional
@@ -98,8 +99,8 @@ public class OrderServiceImpl {
             ? BigDecimal.ZERO : BigDecimal.valueOf(30000);
         BigDecimal total = subtotal.add(shippingFee).subtract(discount);
 
-        String orderCode = "DH-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"))
-            + "-" + java.util.UUID.randomUUID().toString().substring(0, 4).toUpperCase();
+        String orderCode = "DH" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"))
+            + java.util.UUID.randomUUID().toString().substring(0, 4).toUpperCase();
 
         String shippingAddr = address.getStreetAddress() + ", " + address.getWard() + ", "
             + address.getDistrict() + ", " + address.getProvince();
@@ -108,6 +109,16 @@ public class OrderServiceImpl {
         PaymentMethod pm = request.paymentMethod() != null ? request.paymentMethod() : PaymentMethod.COD;
         OrderStatus initialStatus = (pm == PaymentMethod.BANK_TRANSFER)
             ? OrderStatus.PENDING_PAYMENT : OrderStatus.PENDING;
+
+        if (pm == PaymentMethod.BALANCE) {
+            BigDecimal currentBalance = user.getBalance() != null ? user.getBalance() : BigDecimal.ZERO;
+            if (currentBalance.compareTo(total) < 0) {
+                throw new BadRequestException("Số dư tài khoản không đủ để thanh toán");
+            }
+            user.setBalance(currentBalance.subtract(total));
+            userRepository.save(user);
+            initialStatus = OrderStatus.PENDING;
+        }
 
         Order order = Order.builder()
             .orderCode(orderCode).user(user)
@@ -127,8 +138,10 @@ public class OrderServiceImpl {
         Payment payment = Payment.builder()
             .order(order)
             .method(pm)
-            .status(PaymentStatus.PENDING)
-            .amount(total).build();
+            .status(pm == PaymentMethod.BALANCE ? PaymentStatus.COMPLETED : PaymentStatus.PENDING)
+            .amount(total)
+            .paidAt(pm == PaymentMethod.BALANCE ? LocalDateTime.now() : null)
+            .build();
         order.setPayment(payment);
         orderRepository.save(order);
 
@@ -138,6 +151,7 @@ public class OrderServiceImpl {
         return toResponse(order);
     }
 
+    @Transactional
     public OrderResponse cancelOrder(Long orderId, User user, String cancelReason) {
         Order order = orderRepository.findById(orderId)
             .orElseThrow(() -> new ResourceNotFoundException("Đơn hàng", orderId));
@@ -149,9 +163,19 @@ public class OrderServiceImpl {
         }
         order.setStatus(OrderStatus.CANCELLED);
         order.setCancelReason(cancelReason);
-        if (order.getPayment() != null) {
+
+        // Refund to balance if payment was completed
+        if (order.getPayment() != null && order.getPayment().getStatus() == PaymentStatus.COMPLETED) {
+            BigDecimal refundAmount = order.getTotalAmount();
+            BigDecimal currentBalance = user.getBalance() != null ? user.getBalance() : BigDecimal.ZERO;
+            user.setBalance(currentBalance.add(refundAmount));
+            userRepository.save(user);
+            order.setRefundAmount(refundAmount);
+            order.getPayment().setStatus(PaymentStatus.REFUNDED);
+        } else if (order.getPayment() != null) {
             order.getPayment().setStatus(PaymentStatus.FAILED);
         }
+
         // Return stock
         for (OrderItem item : order.getItems()) {
             ProductVariant variant = item.getVariant();
@@ -181,7 +205,19 @@ public class OrderServiceImpl {
             payment.setPaidAt(null);
         }
 
-        if (newMethod == PaymentMethod.COD) {
+        if (newMethod == PaymentMethod.BALANCE) {
+            BigDecimal currentBalance = user.getBalance() != null ? user.getBalance() : BigDecimal.ZERO;
+            if (currentBalance.compareTo(order.getTotalAmount()) < 0) {
+                throw new BadRequestException("Số dư tài khoản không đủ để thanh toán");
+            }
+            user.setBalance(currentBalance.subtract(order.getTotalAmount()));
+            userRepository.save(user);
+            order.setStatus(OrderStatus.PENDING);
+            if (payment != null) {
+                payment.setStatus(PaymentStatus.COMPLETED);
+                payment.setPaidAt(LocalDateTime.now());
+            }
+        } else if (newMethod == PaymentMethod.COD) {
             order.setStatus(OrderStatus.PENDING);
         } else if (newMethod == PaymentMethod.BANK_TRANSFER) {
             order.setStatus(OrderStatus.PENDING_PAYMENT);
@@ -248,6 +284,26 @@ public class OrderServiceImpl {
     public OrderResponse updateStatus(Long id, OrderStatus newStatus) {
         Order order = orderRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Đơn hàng", id));
+
+        // Admin cancels order → refund if payment was completed
+        if (newStatus == OrderStatus.CANCELLED
+                && order.getPayment() != null
+                && order.getPayment().getStatus() == PaymentStatus.COMPLETED) {
+            BigDecimal refundAmount = order.getTotalAmount();
+            User owner = order.getUser();
+            BigDecimal currentBalance = owner.getBalance() != null ? owner.getBalance() : BigDecimal.ZERO;
+            owner.setBalance(currentBalance.add(refundAmount));
+            userRepository.save(owner);
+            order.setRefundAmount(refundAmount);
+            order.getPayment().setStatus(PaymentStatus.REFUNDED);
+            // Return stock
+            for (OrderItem item : order.getItems()) {
+                ProductVariant variant = item.getVariant();
+                variant.setStockQuantity(variant.getStockQuantity() + item.getQuantity());
+                variantRepository.save(variant);
+            }
+        }
+
         order.setStatus(newStatus);
         if (newStatus == OrderStatus.DELIVERED && order.getPayment() != null) {
             order.getPayment().setStatus(PaymentStatus.COMPLETED);
@@ -275,7 +331,8 @@ public class OrderServiceImpl {
             order.getShippingAddress(), order.getSubtotal(), order.getShippingFee(),
             order.getDiscountAmount(), order.getTotalAmount(), order.getStatus().name(),
             order.getNote(), order.getCancelReason(), items, paymentResp,
-            order.getUser().getFullName(), order.getUser().getEmail(), order.getCreatedAt()
+            order.getUser().getFullName(), order.getUser().getEmail(), order.getCreatedAt(),
+            order.getRefundAmount()
         );
     }
 }

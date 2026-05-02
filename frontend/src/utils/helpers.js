@@ -1,5 +1,5 @@
 // Backend base URL (without /api) - đọc từ biến môi trường
-export const API_BASE = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8080';
+export const API_BASE = import.meta.env.VITE_BACKEND_URL || '';
 
 export const getImageUrl = (url) => {
   if (!url) return '';
@@ -36,7 +36,7 @@ export const getStatusText = (status) => {
 };
 
 export const getPaymentMethodText = (method) => {
-  const map = { COD: 'Khi nhận hàng', BANK_TRANSFER: 'Chuyển khoản', MOMO: 'MoMo', VNPAY: 'VNPay' };
+  const map = { COD: 'Khi nhận hàng', BANK_TRANSFER: 'Chuyển khoản', MOMO: 'MoMo', VNPAY: 'VNPay', BALANCE: 'Số dư' };
   return map[method] || method;
 };
 

@@ -41,7 +41,7 @@ export default function AdminOrders() {
     { title: 'Trạng thái', dataIndex: 'status', render: v => <Tag color={getStatusColor(v)}>{getStatusText(v)}</Tag> },
     { title: 'Thanh toán', key: 'payment', render: (_, r) => (
       <span>
-        <Tag>{r.payment?.method === 'COD' ? '🚚 COD' : '🏦 CK'}</Tag>
+        <Tag>{r.payment?.method === 'COD' ? 'COD' : 'CK'}</Tag>
         {r.payment?.status === 'COMPLETED' && <Tag color="green" style={{ fontSize: '0.7rem' }}>Đã TT</Tag>}
         {r.status === 'PENDING_PAYMENT' && <Tag color="orange" style={{ fontSize: '0.7rem' }}>Chờ TT</Tag>}
       </span>
@@ -60,7 +60,7 @@ export default function AdminOrders() {
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
-        <h1 style={{ fontSize: '1.5rem', fontWeight: 700 }}>📋 Quản Lý Đơn Hàng</h1>
+        <h1 style={{ fontSize: '1.5rem', fontWeight: 700 }}>Quản Lý Đơn Hàng</h1>
         <Select placeholder="Lọc trạng thái" value={filterStatus} onChange={v => { setFilterStatus(v); setPage(0); }}
           allowClear style={{ width: 180 }}
           options={statusFlow.map(s => ({ value: s, label: getStatusText(s) }))} />

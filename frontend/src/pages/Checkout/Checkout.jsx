@@ -11,7 +11,7 @@ import { useAuth } from '../../context/AuthContext';
 const PROVINCE_API = 'https://provinces.open-api.vn/api/v2';
 
 export default function Checkout() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const navigate = useNavigate();
   const [cart, setCart] = useState(null);
   const [addresses, setAddresses] = useState([]);
@@ -122,6 +122,9 @@ export default function Checkout() {
       const items = cart.items.map(i => ({ variantId: i.variantId, quantity: i.quantity }));
       const res = await placeOrder({ addressId: selectedAddressId, note, paymentMethod, items });
       const orderData = res.data.data;
+      if (paymentMethod === 'BALANCE') {
+        refreshUser();
+      }
       if (paymentMethod === 'BANK_TRANSFER') {
         // Navigate to payment waiting page for bank transfer
         navigate(`/payment/${orderData.id}`);
@@ -141,7 +144,7 @@ export default function Checkout() {
     return (
       <div className="section">
         <div className="container" style={{ maxWidth: 600 }}>
-          <Result status="success" title="Đặt hàng thành công! 🎉"
+          <Result status="success" title="Đặt hàng thành công! "
             subTitle={`Mã đơn hàng: ${success.orderCode}. Tổng thanh toán: ${formatVND(success.totalAmount)}`}
             extra={[
               <Button type="primary" key="orders" onClick={() => navigate('/orders')}>Xem đơn hàng</Button>,
@@ -155,7 +158,7 @@ export default function Checkout() {
   return (
     <div className="section">
       <div className="container" style={{ maxWidth: 800 }}>
-        <h1 style={{ fontSize: '1.8rem', fontWeight: 700, marginBottom: 24 }}>💳 Thanh Toán</h1>
+        <h1 style={{ fontSize: '1.8rem', fontWeight: 700, marginBottom: 24 }}>Thanh Toán</h1>
 
         {/* ĐỊA CHỈ GIAO HÀNG */}
         <div style={{ background: 'white', borderRadius: 12, padding: 24, marginBottom: 16, boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>
@@ -202,7 +205,7 @@ export default function Checkout() {
 
         {/* SẢN PHẨM */}
         <div style={{ background: 'white', borderRadius: 12, padding: 24, marginBottom: 16, boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>
-          <h3 style={{ marginBottom: 12 }}>📦 Sản phẩm</h3>
+          <h3 style={{ marginBottom: 12 }}>Sản phẩm</h3>
           {cart?.items?.map(item => (
             <div key={item.id} style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '8px 0', borderBottom: '1px solid #f0f0f0' }}>
               <img src={getImageUrl(item.imageUrl) || 'https://via.placeholder.com/60'} alt="" style={{ width: 60, height: 60, borderRadius: 8, objectFit: 'cover' }} />
@@ -217,16 +220,28 @@ export default function Checkout() {
 
         {/* PHƯƠNG THỨC THANH TOÁN */}
         <div style={{ background: 'white', borderRadius: 12, padding: 24, marginBottom: 16, boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>
-          <h3 style={{ marginBottom: 12 }}>💰 Phương thức thanh toán</h3>
+          <h3 style={{ marginBottom: 12 }}>Phương thức thanh toán</h3>
           <Radio.Group value={paymentMethod} onChange={e => setPaymentMethod(e.target.value)}>
-            <Radio.Button value="COD" style={{ borderRadius: 8, marginRight: 8 }}>🚚 Thanh toán khi nhận hàng</Radio.Button>
-            <Radio.Button value="BANK_TRANSFER" style={{ borderRadius: 8 }}>🏦 Chuyển khoản</Radio.Button>
+            <Radio.Button value="COD" style={{ borderRadius: 8, marginRight: 8 }}>Khi nhận hàng</Radio.Button>
+            <Radio.Button value="BANK_TRANSFER" style={{ borderRadius: 8, marginRight: 8 }}>Chuyển khoản</Radio.Button>
+            <Radio.Button 
+              value="BALANCE" 
+              style={{ borderRadius: 8 }} 
+              disabled={!user?.balance || user.balance < total}
+            >
+              Số dư ({formatVND(user?.balance || 0)})
+            </Radio.Button>
           </Radio.Group>
+          {paymentMethod === 'BALANCE' && user?.balance < total && (
+             <div style={{ marginTop: 8, color: '#e74c3c', fontSize: '0.85rem' }}>
+               Số dư không đủ. Vui lòng chọn phương thức khác.
+             </div>
+          )}
         </div>
 
         {/* GHI CHÚ */}
         <div style={{ background: 'white', borderRadius: 12, padding: 24, marginBottom: 16, boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>
-          <h3 style={{ marginBottom: 12 }}>📝 Ghi chú</h3>
+          <h3 style={{ marginBottom: 12 }}>Ghi chú</h3>
           <Input.TextArea rows={3} placeholder="Ghi chú cho đơn hàng (không bắt buộc)"
             value={note} onChange={e => setNote(e.target.value)} />
         </div>
@@ -237,8 +252,8 @@ export default function Checkout() {
             <span>Tạm tính</span><span>{formatVND(cart?.totalAmount)}</span>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-            <span>Phí vận chuyển</span>
-            <span>{shippingFee === 0 ? <span style={{ color: '#00B894' }}>Miễn phí</span> : formatVND(shippingFee)}</span>
+            <span>Phí vận chuyển {shippingFee === 0 && <span style={{fontSize: '0.8rem', color: '#636E72'}}>(Đơn {'>='} 500k)</span>}</span>
+            <span>{shippingFee === 0 ? <span style={{ color: '#00B894', fontWeight: 600 }}>Miễn phí</span> : formatVND(shippingFee)}</span>
           </div>
           <Divider style={{ margin: '12px 0' }} />
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -259,7 +274,7 @@ export default function Checkout() {
 
       {/* MODAL THÊM ĐỊA CHỈ */}
       <Modal
-        title="📍 Thêm địa chỉ giao hàng"
+        title="Thêm địa chỉ giao hàng"
         open={addModal}
         onCancel={() => {
           setAddModal(false);

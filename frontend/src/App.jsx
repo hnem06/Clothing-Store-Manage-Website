@@ -26,7 +26,27 @@ function ProtectedRoute({ children, adminOnly = false }) {
   return children;
 }
 
+import { useSettings } from './context/SettingContext';
+import Maintenance from './pages/Maintenance/Maintenance';
+
+import AdminSettings from './pages/admin/Settings/AdminSettings';
+
 export default function App() {
+  const { user } = useAuth();
+  const { settings } = useSettings();
+
+  // If website is OFF and user is not ADMIN, show Maintenance
+  if (settings && settings.websiteStatus === false) {
+    if (!user || (user.role !== 'ADMIN' && user.role !== 'STAFF')) {
+      return (
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route path="*" element={<Maintenance />} />
+        </Routes>
+      );
+    }
+  }
+
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
@@ -46,6 +66,7 @@ export default function App() {
         <Route path="categories" element={<AdminCategories />} />
         <Route path="orders" element={<AdminOrders />} />
         <Route path="users" element={<AdminUsers />} />
+        <Route path="settings" element={<AdminSettings />} />
       </Route>
     </Routes>
   );

@@ -1,12 +1,15 @@
 import { Outlet, Link, useNavigate } from 'react-router-dom';
 import { Badge, Button, Dropdown, Space, Typography } from 'antd';
-import { ShoppingCartOutlined, UserOutlined, LogoutOutlined, HistoryOutlined, DashboardOutlined } from '@ant-design/icons';
+import { ShoppingCartOutlined, UserOutlined, LogoutOutlined, HistoryOutlined, DashboardOutlined, WalletOutlined } from '@ant-design/icons';
 import { useAuth } from '../../context/AuthContext';
+import { formatVND } from '../../utils/helpers';
+import { useSettings } from '../../context/SettingContext';
 
 const { Text } = Typography;
 
 export default function MainLayout() {
   const { user, logout, isAdmin, isStaff } = useAuth();
+  const { settings } = useSettings();
   const navigate = useNavigate();
 
   const userMenuItems = user ? [
@@ -31,6 +34,20 @@ export default function MainLayout() {
             <Link to="/shop" style={{ color: '#2D3436', textDecoration: 'none', fontWeight: 500, fontSize: '0.95rem' }}>Cửa hàng</Link>
             {user ? (
               <>
+                {/* Balance display */}
+                {user.balance > 0 && (
+                  <div style={{
+                    display: 'flex', alignItems: 'center', gap: 6,
+                    background: 'linear-gradient(135deg, #00b894, #00cec9)',
+                    padding: '4px 12px', borderRadius: 20,
+                    cursor: 'default', userSelect: 'none'
+                  }}>
+                    <WalletOutlined style={{ color: 'white', fontSize: 14 }} />
+                    <span style={{ color: 'white', fontWeight: 600, fontSize: '0.85rem' }}>
+                      {formatVND(user.balance)}
+                    </span>
+                  </div>
+                )}
                 <Link to="/cart">
                   <Badge count={0} size="small">
                     <ShoppingCartOutlined style={{ fontSize: 22, color: '#2D3436' }} />
@@ -60,24 +77,26 @@ export default function MainLayout() {
               <p style={{ color: '#b2bec3', lineHeight: 1.8 }}>Thời trang chất lượng cao, phong cách hiện đại dành cho bạn.</p>
             </div>
             <div>
-              <h4 style={{ marginBottom: 16 }}>Liên kết</h4>
+              <h4 style={{ marginBottom: 16 }}>Liên kết Mạng Xã Hội</h4>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <Link to="/shop">Cửa hàng</Link>
-                <Link to="/orders">Đơn hàng</Link>
+                <Link to={settings?.facebookLink || "#"} target="_blank" rel="noopener noreferrer">Facebook</Link>
+                <Link to={settings?.instagramLink || "#"} target="_blank" rel="noopener noreferrer">Instagram</Link>
+                <Link to={settings?.tiktokLink || "#"} target="_blank" rel="noopener noreferrer">Tiktok</Link>
               </div>
             </div>
             <div>
               <h4 style={{ marginBottom: 16 }}>Liên hệ</h4>
-              <p style={{ color: '#b2bec3', lineHeight: 1.8 }}>📍 123 Nguyễn Huệ, Q.1, TP.HCM</p>
-              <p style={{ color: '#b2bec3' }}>📞 0901 234 567</p>
-              <p style={{ color: '#b2bec3' }}>✉️ info@fashion.vn</p>
+              <p style={{ color: '#b2bec3', lineHeight: 1.8 }}>{settings?.address || 'Chưa thiết lập'}</p>
+              <p style={{ color: '#b2bec3' }}>{settings?.hotline || 'Chưa thiết lập'}</p>
+              <p style={{ color: '#b2bec3' }}>{settings?.email || 'Chưa thiết lập'}</p>
             </div>
           </div>
           <div style={{ borderTop: '1px solid #636e72', marginTop: 32, paddingTop: 20, textAlign: 'center', color: '#b2bec3', fontSize: '0.85rem' }}>
-            © 2026 FASHION Store. All rights reserved.
+            {settings?.copyrightText || 'Chưa thiết lập'}
           </div>
         </div>
       </footer>
     </div>
   );
 }
+

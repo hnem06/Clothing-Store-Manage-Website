@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react';
+﻿import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Tag, Spin, Empty, Button, message, Modal, Radio, Input, Space } from 'antd';
-import { DollarOutlined, SwapOutlined } from '@ant-design/icons';
+import { DollarOutlined, SwapOutlined, WalletOutlined } from '@ant-design/icons';
 import { getMyOrders, cancelOrder, changePaymentMethod } from '../../api/orderApi';
 import { formatVND, getStatusColor, getStatusText, getPaymentMethodText } from '../../utils/helpers';
+import { useAuth } from '../../context/AuthContext';
 
 const CANCEL_REASONS = [
   'Tôi muốn cập nhật địa chỉ giao hàng',
@@ -16,6 +17,7 @@ const CANCEL_REASONS = [
 
 export default function OrderHistory() {
   const navigate = useNavigate();
+  const { user, refreshUser } = useAuth();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [cancelModal, setCancelModal] = useState({ open: false, orderId: null, orderCode: '' });
@@ -49,8 +51,14 @@ export default function OrderHistory() {
     }
     setCancelling(true);
     try {
-      await cancelOrder(cancelModal.orderId, reason);
-      message.success('Đã hủy đơn hàng thành công');
+      const res = await cancelOrder(cancelModal.orderId, reason);
+      const refundAmount = res.data?.data?.refundAmount;
+      if (refundAmount && refundAmount > 0) {
+        message.success(`Đã hủy đơn hàng và hoàn ${formatVND(refundAmount)} vào số dư`, 5);
+        refreshUser();
+      } else {
+        message.success('Đã hủy đơn hàng thành công');
+      }
       setCancelModal({ open: false, orderId: null, orderCode: '' });
       fetchOrders();
     } catch (e) {
@@ -62,10 +70,10 @@ export default function OrderHistory() {
 
   const handleChangeToCOD = (orderId) => {
     Modal.confirm({
-      title: '🔄 Đổi phương thức thanh toán',
+      title: 'Đổi phương thức thanh toán',
       content: 'Đổi sang thanh toán khi nhận hàng (COD)?',
       okText: 'Đổi sang COD',
-      cancelText: 'Giữ chuyển khoản',
+      cancelText: 'Giữ nguyên',
       onOk: async () => {
         setChangingMethod(orderId);
         try {
@@ -81,12 +89,38 @@ export default function OrderHistory() {
     });
   };
 
+  const handleChangeToBalance = (order, orderId) => {
+    if (!user?.balance || user.balance < order.totalAmount) {
+      message.warning('Số dư tài khoản không đủ để thanh toán đơn hàng này');
+      return;
+    }
+    Modal.confirm({
+      title: 'Thanh toán bằng số dư',
+      content: `Thanh toán ${formatVND(order.totalAmount)} từ số dư tài khoản?`,
+      okText: 'Thanh toán ngay',
+      cancelText: 'Hủy',
+      onOk: async () => {
+        setChangingMethod(orderId);
+        try {
+          await changePaymentMethod(orderId, 'BALANCE');
+          message.success('Thanh toán thành công bằng số dư');
+          refreshUser();
+          fetchOrders();
+        } catch (e) {
+          message.error(e.response?.data?.message || 'Lỗi thanh toán');
+        } finally {
+          setChangingMethod(null);
+        }
+      }
+    });
+  };
+
   if (loading) return <div style={{ textAlign: 'center', padding: 100 }}><Spin size="large" /></div>;
 
   return (
     <div className="section">
       <div className="container" style={{ maxWidth: 900 }}>
-        <h1 style={{ fontSize: '1.8rem', fontWeight: 700, marginBottom: 24 }}>📋 Đơn Hàng Của Tôi</h1>
+        <h1 style={{ fontSize: '1.8rem', fontWeight: 700, marginBottom: 24 }}>Đơn Hàng Của Tôi</h1>
         {orders.length === 0 ? (
           <Empty description="Chưa có đơn hàng nào" />
         ) : (
@@ -117,6 +151,18 @@ export default function OrderHistory() {
               {order.status === 'CANCELLED' && order.cancelReason && (
                 <div style={{ marginTop: 12, padding: '8px 12px', background: '#FFF3CD', borderRadius: 8, fontSize: '0.85rem', color: '#856404' }}>
                   <strong>Lý do hủy:</strong> {order.cancelReason}
+                </div>
+              )}
+
+              {/* Refund notification */}
+              {order.status === 'CANCELLED' && order.refundAmount > 0 && (
+                <div style={{
+                  marginTop: 8, padding: '8px 12px', background: '#E8F5E9', borderRadius: 8,
+                  fontSize: '0.85rem', color: '#2E7D32', border: '1px solid #A5D6A7',
+                  display: 'flex', alignItems: 'center', gap: 8
+                }}>
+                  <WalletOutlined style={{ fontSize: 16 }} />
+                  <span><strong>Đã hoàn tiền:</strong> {formatVND(order.refundAmount)} vào số dư tài khoản</span>
                 </div>
               )}
 
@@ -158,6 +204,16 @@ export default function OrderHistory() {
                       </Button>
                       <Button
                         size="small"
+                        icon={<WalletOutlined />}
+                        onClick={() => handleChangeToBalance(order, order.id)}
+                        loading={changingMethod === order.id}
+                        style={{ borderRadius: 6, color: '#00cec9', borderColor: '#00cec9' }}
+                        disabled={!user?.balance || user.balance < order.totalAmount}
+                      >
+                        Số dư
+                      </Button>
+                      <Button
+                        size="small"
                         icon={<SwapOutlined />}
                         onClick={() => handleChangeToCOD(order.id)}
                         loading={changingMethod === order.id}
@@ -187,7 +243,7 @@ export default function OrderHistory() {
       </div>
 
       <Modal
-        title={`❌ Hủy đơn hàng ${cancelModal.orderCode}`}
+        title={`Hủy đơn hàng ${cancelModal.orderCode}`}
         open={cancelModal.open}
         onCancel={() => setCancelModal({ open: false, orderId: null, orderCode: '' })}
         onOk={handleConfirmCancel}

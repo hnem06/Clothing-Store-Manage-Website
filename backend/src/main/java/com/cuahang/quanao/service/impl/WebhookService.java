@@ -28,8 +28,8 @@ public class WebhookService {
     private final OrderRepository orderRepository;
     private final Web2mProperties web2mProperties;
 
-    // Pattern to match order code in bank transfer description (e.g., "DH-20240401165630-A1B2")
-    private static final Pattern ORDER_CODE_PATTERN = Pattern.compile("(DH-[A-Z0-9\\-]+)", Pattern.CASE_INSENSITIVE);
+    // Pattern: DH + 14 chữ số (yyyyMMddHHmmss) + 4 ký tự (UUID) - không dùng dấu gạch vì ngân hàng hay xóa
+    private static final Pattern ORDER_CODE_PATTERN = Pattern.compile("(DH\\d{14}[A-Z0-9]{4})", Pattern.CASE_INSENSITIVE);
 
     /**
      * Validate the Bearer token from Web2M webhook request.

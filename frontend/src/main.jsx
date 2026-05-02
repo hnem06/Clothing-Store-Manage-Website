@@ -5,6 +5,7 @@ import { ConfigProvider } from 'antd';
 import viVN from 'antd/locale/vi_VN';
 import App from './App';
 import { AuthProvider } from './context/AuthContext';
+import { SettingProvider } from './context/SettingContext';
 import './styles/index.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
@@ -17,7 +18,9 @@ ReactDOM.createRoot(document.getElementById('root')).render(
       }
     }}>
       <AuthProvider>
-        <App />
+        <SettingProvider>
+          <App />
+        </SettingProvider>
       </AuthProvider>
     </ConfigProvider>
   </BrowserRouter>
