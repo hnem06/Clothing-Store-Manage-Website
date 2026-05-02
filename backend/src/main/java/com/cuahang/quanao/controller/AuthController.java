@@ -9,8 +9,10 @@ import com.cuahang.quanao.service.impl.AuthServiceImpl;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.*;
 
+@Tag(name = "Auth", description = "Đăng nhập, đăng ký, thông tin user")
 @RestController
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor

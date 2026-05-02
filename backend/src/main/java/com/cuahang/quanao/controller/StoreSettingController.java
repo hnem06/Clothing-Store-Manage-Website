@@ -8,8 +8,10 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.*;
 
+@Tag(name = "Settings", description = "Cài đặt cửa hàng (địa chỉ, hotline, MXH)")
 @RestController
 @RequestMapping("/api/settings")
 @RequiredArgsConstructor

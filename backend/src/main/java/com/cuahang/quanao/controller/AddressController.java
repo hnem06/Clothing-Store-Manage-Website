@@ -7,11 +7,13 @@ import com.cuahang.quanao.repository.AddressRepository;
 import com.cuahang.quanao.service.impl.AuthServiceImpl;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
 
+@Tag(name = "Addresses", description = "Quản lý địa chỉ giao hàng")
 @RestController
 @RequestMapping("/api/addresses")
 @RequiredArgsConstructor

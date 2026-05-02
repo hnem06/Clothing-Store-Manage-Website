@@ -9,10 +9,12 @@ import com.cuahang.quanao.service.impl.CartServiceImpl;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 
+@Tag(name = "Cart", description = "Giỏ hàng — thêm, sửa, xóa sản phẩm")
 @RestController
 @RequestMapping("/api/cart")
 @RequiredArgsConstructor

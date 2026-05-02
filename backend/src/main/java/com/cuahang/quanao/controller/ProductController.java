@@ -9,11 +9,13 @@ import com.cuahang.quanao.service.impl.ProductServiceImpl;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
 import java.util.List;
 
+@Tag(name = "Products", description = "CRUD sản phẩm, biến thể, lọc & tìm kiếm")
 @RestController
 @RequestMapping("/api/products")
 @RequiredArgsConstructor

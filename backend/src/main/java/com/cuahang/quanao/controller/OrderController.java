@@ -12,11 +12,13 @@ import com.cuahang.quanao.service.impl.OrderServiceImpl;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
 
+@Tag(name = "Orders", description = "Đặt hàng, quản lý đơn hàng, cập nhật trạng thái")
 @RestController
 @RequestMapping("/api/orders")
 @RequiredArgsConstructor

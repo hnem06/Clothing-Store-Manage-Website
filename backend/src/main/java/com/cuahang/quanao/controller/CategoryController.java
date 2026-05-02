@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.UUID;
 
 @Slf4j
+@io.swagger.v3.oas.annotations.tags.Tag(name = "Categories", description = "Quản lý danh mục sản phẩm + upload ảnh")
 @RestController
 @RequestMapping("/api/categories")
 @RequiredArgsConstructor

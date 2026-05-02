@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.UUID;
 
 @Slf4j
+@io.swagger.v3.oas.annotations.tags.Tag(name = "Upload", description = "Upload hình ảnh sản phẩm")
 @RestController
 @RequestMapping("/api/upload")
 public class UploadController {

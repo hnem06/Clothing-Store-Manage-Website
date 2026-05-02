@@ -50,3 +50,11 @@ web2m:
     bin: ${WEB2M_BANK_BIN:970416}
     account-number: ${WEB2M_BANK_ACCOUNT_NUMBER:}
     account-name: ${WEB2M_BANK_ACCOUNT_NAME:}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: method
+  api-docs:
+    path: /v3/api-docs
