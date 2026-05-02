@@ -10,6 +10,7 @@
 - [Hướng Dẫn Cài Đặt & Chạy](#hướng-dẫn-cài-đặt--chạy)
 - [Cơ Sở Dữ Liệu](#cơ-sở-dữ-liệu)
 - [Kiến Trúc Backend](#kiến-trúc-backend-spring-boot)
+- [API Documentation (Swagger UI)](#api-documentation-swagger-ui)
 - [Frontend React](#frontend-react)
 - [Tích Hợp Thanh Toán](#tích-hợp-thanh-toán--web2m-webhook)
 - [Cấu Trúc Project](#cấu-trúc-project-tổng-quan)
@@ -319,6 +320,7 @@ backend/
 │   │   ├── SecurityConfig.java              ← Spring Security filter chain
 │   │   ├── CorsConfig.java                  ← CORS cho frontend
 │   │   ├── DataInitializer.java             ← Seed data (tài khoản mặc định)
+│   │   ├── OpenApiConfig.java               ← Swagger UI / OpenAPI config
 │   │   ├── Web2mProperties.java             ← Cấu hình webhook thanh toán
 │   │   └── WebMvcConfig.java                ← Static resource mapping (/uploads)
 │   │
@@ -449,6 +451,49 @@ sequenceDiagram
     Service->>DB: Data Access
     DB-->>Client: JSON Response
 ```
+
+---
+
+## API Documentation (Swagger UI)
+
+Project tích hợp **Swagger UI** (springdoc-openapi) để xem và test tất cả API trực tiếp trên trình duyệt.
+
+### Truy cập
+
+| URL | Mô tả |
+|-----|--------|
+| `http://localhost:8088/swagger-ui.html` | Giao diện Swagger UI |
+| `http://localhost:8088/v3/api-docs` | OpenAPI 3.0 JSON spec |
+
+### Cách sử dụng
+
+1. **Mở Swagger UI** tại `http://localhost:8088/swagger-ui.html`
+2. **Lấy JWT Token** — mở nhóm **Auth** → `POST /api/auth/login` → **Try it out** → nhập:
+   ```json
+   {
+     "email": "admin@cuahang.com",
+     "password": "admin123"
+   }
+   ```
+3. **Copy token** từ response (`data.token`)
+4. **Nhấn Authorize** (nút 🔓 góc trên phải) → dán token → **Authorize**
+5. Giờ có thể test tất cả API yêu cầu đăng nhập
+
+### Danh sách nhóm API
+
+| Nhóm | Mô tả |
+|------|--------|
+| **Auth** | Đăng nhập, đăng ký, thông tin user |
+| **Products** | CRUD sản phẩm, biến thể, lọc & tìm kiếm |
+| **Categories** | Quản lý danh mục + upload ảnh |
+| **Orders** | Đặt hàng, quản lý đơn, cập nhật trạng thái |
+| **Cart** | Giỏ hàng — thêm, sửa, xóa |
+| **Users** | Quản lý tài khoản (Admin) |
+| **Addresses** | Quản lý địa chỉ giao hàng |
+| **Dashboard** | Thống kê doanh thu |
+| **Settings** | Cài đặt cửa hàng |
+| **Upload** | Upload hình ảnh sản phẩm |
+| **Webhook** | Webhook thanh toán Web2M |
 
 ---
 
