@@ -39,22 +39,26 @@ export default function AdminOrders() {
     { title: 'Khách hàng', key: 'customer', render: (_, r) => <div><div style={{ fontWeight: 500 }}>{r.customerName}</div><div style={{ fontSize: '0.8rem', color: '#636E72' }}>{r.customerEmail}</div></div> },
     { title: 'Tổng tiền', dataIndex: 'totalAmount', render: v => <span style={{ fontWeight: 600, color: '#6C5CE7' }}>{formatVND(v)}</span> },
     { title: 'Trạng thái', dataIndex: 'status', render: v => <Tag color={getStatusColor(v)}>{getStatusText(v)}</Tag> },
-    { title: 'Thanh toán', key: 'payment', render: (_, r) => (
-      <span>
-        <Tag>{r.payment?.method === 'COD' ? 'COD' : 'CK'}</Tag>
-        {r.payment?.status === 'COMPLETED' && <Tag color="green" style={{ fontSize: '0.7rem' }}>Đã TT</Tag>}
-        {r.status === 'PENDING_PAYMENT' && <Tag color="orange" style={{ fontSize: '0.7rem' }}>Chờ TT</Tag>}
-      </span>
-    )},
+    {
+      title: 'Thanh toán', key: 'payment', render: (_, r) => (
+        <span>
+          <Tag>{r.payment?.method === 'COD' ? 'COD' : 'CK'}</Tag>
+          {r.payment?.status === 'COMPLETED' && <Tag color="green" style={{ fontSize: '0.7rem' }}>Đã TT</Tag>}
+          {r.status === 'PENDING_PAYMENT' && <Tag color="orange" style={{ fontSize: '0.7rem' }}>Chờ TT</Tag>}
+        </span>
+      )
+    },
     { title: 'Ngày đặt', dataIndex: 'createdAt', render: v => new Date(v).toLocaleDateString('vi-VN') },
-    { title: 'Hành động', key: 'actions', render: (_, r) => {
-      const currentIdx = statusFlow.indexOf(r.status);
-      const nextStatus = currentIdx >= 0 && currentIdx < statusFlow.length - 1 ? statusFlow[currentIdx + 1] : null;
-      return nextStatus ? (
-        <Button size="small" type="primary" onClick={() => handleUpdateStatus(r.id, nextStatus)}
-          style={{ borderRadius: 6 }}>→ {getStatusText(nextStatus)}</Button>
-      ) : r.status === 'DELIVERED' ? <Tag color="green">✅ Hoàn thành</Tag> : '-';
-    }}
+    {
+      title: 'Hành động', key: 'actions', render: (_, r) => {
+        const currentIdx = statusFlow.indexOf(r.status);
+        const nextStatus = currentIdx >= 0 && currentIdx < statusFlow.length - 1 ? statusFlow[currentIdx + 1] : null;
+        return nextStatus ? (
+          <Button size="small" type="primary" onClick={() => handleUpdateStatus(r.id, nextStatus)}
+            style={{ borderRadius: 6 }}>→ {getStatusText(nextStatus)}</Button>
+        ) : r.status === 'DELIVERED' ? <Tag color="green">✅ Hoàn thành</Tag> : '-';
+      }
+    }
   ];
 
   return (
@@ -76,7 +80,7 @@ export default function AdminOrders() {
               {record.note && <div style={{ marginBottom: 8 }}><strong>Ghi chú:</strong> {record.note}</div>}
               {record.cancelReason && (
                 <div style={{ marginBottom: 8, padding: '6px 12px', background: '#FFF3CD', borderRadius: 6, color: '#856404' }}>
-                  <strong>⚠️ Lý do hủy:</strong> {record.cancelReason}
+                  <strong>Lý do hủy:</strong> {record.cancelReason}
                 </div>
               )}
               <table style={{ width: '100%', fontSize: '0.85rem' }}>

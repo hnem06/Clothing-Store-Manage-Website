@@ -73,6 +73,9 @@ body {
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   cursor: pointer;
   border: 1px solid transparent;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
 }
 .product-card:hover {
   transform: translateY(-6px);
@@ -84,6 +87,7 @@ body {
   overflow: hidden;
   aspect-ratio: 3/4;
   background: #f0f0f0;
+  flex-shrink: 0;
 }
 .product-card .image-wrapper img {
   width: 100%;
@@ -108,6 +112,9 @@ body {
 }
 .product-card .info {
   padding: 16px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
 }
 .product-card .info .name {
   font-weight: 600;
@@ -128,6 +135,7 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
+  margin-top: auto;
 }
 .product-card .info .price {
   font-weight: 700;
@@ -160,56 +168,124 @@ body {
   border-radius: 2px;
 }
 
-/* Category Scroll */
-.category-scroll {
-  display: flex;
-  gap: 24px;
-  justify-content: center;
-  flex-wrap: wrap;
-  padding-bottom: 8px;
-}
-.category-item {
-  flex: 0 0 auto;
-  width: 120px;
+/* Section subtitle */
+.section-subtitle {
   text-align: center;
+  color: var(--dark-2);
+  font-size: 1rem;
+  max-width: 520px;
+  margin: -24px auto 40px;
+  line-height: 1.6;
+}
+
+/* Category Grid */
+.category-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 24px;
+  justify-items: center;
+}
+
+.category-card {
   cursor: pointer;
-  transition: transform 0.3s ease;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  position: relative;
+  aspect-ratio: 3 / 4;
+  width: 100%;
+  max-width: 320px;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+              box-shadow 0.35s cubic-bezier(0.4, 0, 0.2, 1);
 }
-.category-item:hover {
-  transform: translateY(-4px);
+.category-card:hover {
+  transform: translateY(-8px) scale(1.02);
+  box-shadow: var(--shadow-lg);
 }
-.category-thumb {
-  width: 120px;
-  height: 140px;
+
+.category-card-inner {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+}
+
+.category-card-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.category-card:hover .category-card-img {
+  transform: scale(1.1);
+}
+
+.category-card-placeholder {
+  width: 100%;
+  height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 8px;
-  overflow: hidden;
+  background: linear-gradient(135deg, var(--primary-light) 0%, var(--primary) 100%);
+  font-size: 3rem;
 }
-.category-thumb img {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
-  transition: transform 0.4s ease;
+
+.category-card-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.65) 0%,
+    rgba(0, 0, 0, 0.15) 50%,
+    transparent 100%
+  );
+  transition: background 0.35s ease;
 }
-.category-item:hover .category-thumb img {
-  transform: scale(1.08);
+.category-card:hover .category-card-overlay {
+  background: linear-gradient(
+    to top,
+    rgba(108, 92, 231, 0.75) 0%,
+    rgba(108, 92, 231, 0.2) 50%,
+    transparent 100%
+  );
 }
-.category-placeholder {
-  font-size: 2.5rem;
+
+.category-card-content {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 20px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 2;
 }
-.category-name {
-  font-size: 0.85rem;
-  font-weight: 500;
-  color: var(--dark);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transition: color 0.2s ease;
+
+.category-card-name {
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.3);
 }
-.category-item:hover .category-name {
-  color: var(--primary);
+
+.category-card-arrow {
+  color: #fff;
+  font-size: 0.8rem;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255,255,255,0.2);
+  backdrop-filter: blur(6px);
+  transition: transform 0.3s ease, background 0.3s ease;
+}
+.category-card:hover .category-card-arrow {
+  transform: translateX(4px);
+  background: rgba(255,255,255,0.35);
 }
 
 /* Auth Forms */
@@ -333,4 +409,8 @@ body {
   .auth-card { padding: 32px 24px; }
   .navbar { padding: 0 16px; }
   .container { padding: 0 16px; }
+  .category-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+  .section-subtitle { font-size: 0.9rem; margin-bottom: 28px; }
+  .category-card-content { padding: 14px 12px; }
+  .category-card-name { font-size: 0.85rem; }
 }

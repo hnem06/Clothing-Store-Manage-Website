@@ -24,7 +24,7 @@ export default function AdminLayout() {
           <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none' }}>
             <ArrowLeftOutlined style={{ color: '#6C5CE7' }} />
             <span style={{ fontWeight: 700, fontSize: '1.1rem', background: 'linear-gradient(135deg, #6C5CE7, #A29BFE)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-              ✦ Admin Panel
+              Admin Panel
             </span>
           </Link>
         </div>

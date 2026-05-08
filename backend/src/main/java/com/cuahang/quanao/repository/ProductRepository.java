@@ -17,6 +17,17 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     List<Product> findByIsFeaturedTrueAndIsActiveTrue();
     Page<Product> findByCategoryIdAndIsActiveTrue(Long categoryId, Pageable pageable);
 
+    // Lấy ID sản phẩm bán chạy nhất (tổng quantity từ đơn DELIVERED)
+    @Query("SELECT oi.variant.product.id FROM OrderItem oi " +
+           "WHERE oi.order.status = com.cuahang.quanao.enums.OrderStatus.DELIVERED " +
+           "GROUP BY oi.variant.product.id " +
+           "ORDER BY SUM(oi.quantity) DESC")
+    List<Long> findBestSellingProductIds(Pageable pageable);
+
+    // Lấy sản phẩm mới nhất (loại trừ danh sách ID)
+    @Query("SELECT p FROM Product p WHERE p.isActive = true AND p.id NOT IN :excludeIds ORDER BY p.createdAt DESC")
+    List<Product> findNewestExcluding(@Param("excludeIds") List<Long> excludeIds, Pageable pageable);
+
     @Query("SELECT p FROM Product p WHERE p.isActive = true " +
            "AND (:categoryIds IS NULL OR p.category.id IN :categoryIds) " +
            "AND (:gender IS NULL OR p.gender = :gender) " +

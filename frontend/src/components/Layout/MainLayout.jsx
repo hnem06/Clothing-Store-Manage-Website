@@ -27,11 +27,11 @@ export default function MainLayout() {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', maxWidth: 1200, margin: '0 auto' }}>
           <Link to="/" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 8 }}>
             <span style={{ fontSize: 28, fontWeight: 800, background: 'linear-gradient(135deg, #6C5CE7, #A29BFE)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-              ✦ FASHION
+              FASHION
             </span>
           </Link>
           <Space size={24}>
-            <Link to="/shop" style={{ color: '#2D3436', textDecoration: 'none', fontWeight: 500, fontSize: '0.95rem' }}>Cửa hàng</Link>
+            <Link to="/products" style={{ color: '#2D3436', textDecoration: 'none', fontWeight: 500, fontSize: '0.95rem' }}>Tất cả sản phẩm</Link>
             {user ? (
               <>
                 {/* Balance display */}
@@ -73,7 +73,7 @@ export default function MainLayout() {
         <div className="container">
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 40 }}>
             <div>
-              <h3 style={{ marginBottom: 16, fontSize: '1.3rem' }}>✦ FASHION</h3>
+              <h3 style={{ marginBottom: 16, fontSize: '1.3rem' }}>FASHION</h3>
               <p style={{ color: '#b2bec3', lineHeight: 1.8 }}>Thời trang chất lượng cao, phong cách hiện đại dành cho bạn.</p>
             </div>
             <div>

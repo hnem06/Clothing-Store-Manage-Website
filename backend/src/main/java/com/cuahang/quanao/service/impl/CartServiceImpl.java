@@ -81,7 +81,7 @@ public class CartServiceImpl {
 
             return new CartResponse.CartItemResponse(
                 item.getId(), v.getId(), p.getName(), p.getSlug(),
-                v.getSize().name(), v.getColor(), imageUrl,
+                v.getSize(), v.getColor(), imageUrl,
                 unitPrice, item.getQuantity(), itemTotal, v.getStockQuantity()
             );
         }).toList();

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Row, Col, Button, Tag, Rate, InputNumber, Spin, message, Breadcrumb, Divider } from 'antd';
-import { ShoppingCartOutlined, HeartOutlined, CheckOutlined } from '@ant-design/icons';
+import { Row, Col, Button, Tag, Rate, InputNumber, Spin, message, Breadcrumb, Divider, Modal } from 'antd';
+import { ShoppingCartOutlined, HeartOutlined, CheckOutlined, ColumnHeightOutlined } from '@ant-design/icons';
 import { getProductBySlug } from '../../api/productApi';
 import { addToCart } from '../../api/cartApi';
 import { formatVND, formatSize, getImageUrl } from '../../utils/helpers';
@@ -18,6 +18,7 @@ export default function ProductDetail() {
   const [quantity, setQuantity] = useState(1);
   const [mainImage, setMainImage] = useState(0);
   const [adding, setAdding] = useState(false);
+  const [sizeChartOpen, setSizeChartOpen] = useState(false);
 
   useEffect(() => {
     setLoading(true);
@@ -27,6 +28,10 @@ export default function ProductDetail() {
       if (p.variants?.length > 0) {
         setSelectedColor(p.variants[0].color);
         setSelectedSize(p.variants[0].size);
+        // Chuyển tới ảnh đại diện của màu đầu tiên
+        if (p.variants[0].imageIndex != null) {
+          setMainImage(p.variants[0].imageIndex);
+        }
       }
     }).finally(() => setLoading(false));
   }, [slug]);
@@ -39,6 +44,20 @@ export default function ProductDetail() {
   const selectedVariant = product.variants?.find(v => v.color === selectedColor && v.size === selectedSize);
   const price = product.salePrice || product.basePrice;
   const finalPrice = selectedVariant ? price + (selectedVariant.priceAdjustment || 0) : price;
+  const hasImages = product.images?.length > 0;
+  const sizeChartIndex = hasImages ? product.images.length - 1 : null;
+
+  const handleColorSelect = (color) => {
+    setSelectedColor(color);
+    const variant = product.variants?.find(v => v.color === color);
+    if (variant) {
+      setSelectedSize(variant.size);
+      // Chuyển tới ảnh đại diện của màu
+      if (variant.imageIndex != null && variant.imageIndex < product.images?.length) {
+        setMainImage(variant.imageIndex);
+      }
+    }
+  };
 
   const handleAddToCart = async () => {
     if (!user) { navigate('/login'); return; }
@@ -56,7 +75,7 @@ export default function ProductDetail() {
       <div className="container">
         <Breadcrumb style={{ marginBottom: 24 }} items={[
           { title: <a onClick={() => navigate('/')}>Trang chủ</a> },
-          { title: <a onClick={() => navigate('/shop')}>Cửa hàng</a> },
+          { title: <a onClick={() => navigate('/products')}>Tất cả sản phẩm</a> },
           { title: product.name }
         ]} />
 
@@ -71,8 +90,10 @@ export default function ProductDetail() {
                 <div style={{ display: 'flex', gap: 8 }}>
                   {product.images.map((img, i) => (
                     <div key={i} onClick={() => setMainImage(i)}
-                      style={{ width: 72, height: 72, borderRadius: 8, overflow: 'hidden', cursor: 'pointer',
-                        border: mainImage === i ? '3px solid #6C5CE7' : '3px solid transparent', transition: 'all 0.2s' }}>
+                      style={{
+                        width: 72, height: 72, borderRadius: 8, overflow: 'hidden', cursor: 'pointer',
+                        border: mainImage === i ? '3px solid #6C5CE7' : '3px solid transparent', transition: 'all 0.2s'
+                      }}>
                       <img src={getImageUrl(img.imageUrl)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                     </div>
                   ))}
@@ -89,11 +110,18 @@ export default function ProductDetail() {
               <span style={{ color: '#636E72' }}>({product.reviewCount || 0} đánh giá)</span>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: 24 }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: 12 }}>
               <span style={{ fontSize: '2rem', fontWeight: 700, color: '#6C5CE7' }}>{formatVND(finalPrice)}</span>
               {product.salePrice && <span style={{ fontSize: '1.1rem', color: '#b2bec3', textDecoration: 'line-through' }}>{formatVND(product.basePrice)}</span>}
               {product.salePrice && <Tag color="red">-{Math.round((1 - product.salePrice / product.basePrice) * 100)}%</Tag>}
             </div>
+
+            {selectedVariant?.sku && (
+              <div style={{ marginBottom: 24, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ fontSize: '0.85rem', color: '#888' }}>SKU:</span>
+                <span style={{ fontFamily: 'monospace', fontSize: '0.9rem', color: '#2d3436', background: '#f1f2f6', padding: '2px 10px', borderRadius: 6, fontWeight: 600, letterSpacing: '0.5px' }}>{selectedVariant.sku}</span>
+              </div>
+            )}
 
             <Divider />
 
@@ -104,7 +132,7 @@ export default function ProductDetail() {
                 {colors.map(c => {
                   const variant = product.variants?.find(v => v.color === c);
                   return (
-                    <Button key={c} onClick={() => { setSelectedColor(c); const s = product.variants?.find(v => v.color === c); if (s) setSelectedSize(s.size); }}
+                    <Button key={c} onClick={() => handleColorSelect(c)}
                       type={selectedColor === c ? 'primary' : 'default'}
                       style={{ borderRadius: 8, display: 'flex', alignItems: 'center', gap: 6, height: 38 }}>
                       {variant?.colorCode && <span style={{ width: 16, height: 16, borderRadius: '50%', background: variant.colorCode, border: '1px solid #ddd', display: 'inline-block' }} />}
@@ -117,7 +145,20 @@ export default function ProductDetail() {
 
             {/* Size */}
             <div style={{ marginBottom: 20 }}>
-              <div style={{ fontWeight: 600, marginBottom: 8 }}>Size:</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
+                <span style={{ fontWeight: 600 }}>Size:</span>
+                {sizeChartIndex != null && product.images.length > 1 && (
+                  <Button
+                    type="link"
+                    size="small"
+                    icon={<ColumnHeightOutlined />}
+                    onClick={() => setSizeChartOpen(true)}
+                    style={{ padding: 0, fontSize: '0.85rem' }}
+                  >
+                    Tham khảo kích cỡ
+                  </Button>
+                )}
+              </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {sizes.map(s => (
                   <Button key={s} onClick={() => setSelectedSize(s)}
@@ -153,7 +194,10 @@ export default function ProductDetail() {
             {/* Description */}
             <div>
               <h3 style={{ marginBottom: 12 }}>Mô tả sản phẩm</h3>
-              <p style={{ color: '#636E72', lineHeight: 1.8 }}>{product.description}</p>
+              <div
+                style={{ color: '#636E72', lineHeight: 1.8 }}
+                dangerouslySetInnerHTML={{ __html: product.description || '' }}
+              />
               <div style={{ marginTop: 16, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 {product.brand && <div><strong>Thương hiệu:</strong> {product.brand}</div>}
                 {product.material && <div><strong>Chất liệu:</strong> {product.material}</div>}
@@ -162,6 +206,24 @@ export default function ProductDetail() {
             </div>
           </Col>
         </Row>
+        {/* Size Chart Modal */}
+        <Modal
+          title="Bảng tham khảo kích cỡ"
+          open={sizeChartOpen}
+          onCancel={() => setSizeChartOpen(false)}
+          footer={null}
+          width={720}
+          centered
+          styles={{ body: { padding: 0, textAlign: 'center' } }}
+        >
+          {sizeChartIndex != null && product.images?.[sizeChartIndex] && (
+            <img
+              src={getImageUrl(product.images[sizeChartIndex].imageUrl)}
+              alt="Bảng kích cỡ"
+              style={{ width: '100%', borderRadius: 8 }}
+            />
+          )}
+        </Modal>
       </div>
     </div>
   );

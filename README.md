@@ -271,8 +271,8 @@ erDiagram
 | `User` | `users` | Người dùng — Admin / Staff / Customer |
 | `Address` | `addresses` | Địa chỉ giao hàng (tỉnh / quận / phường / đường) |
 | `Category` | `categories` | Danh mục sản phẩm (hỗ trợ cha – con, có hình ảnh) |
-| `Product` | `products` | Sản phẩm (tên, giá gốc, giá sale, thương hiệu, giới tính…) |
-| `ProductVariant` | `product_variants` | Biến thể: Size + Màu + Số lượng tồn kho |
+| `Product` | `products` | Sản phẩm (tên, giá gốc, giá sale, thương hiệu, giới tính, nổi bật…) |
+| `ProductVariant` | `product_variants` | Biến thể: Size + Màu + SKU + Số lượng tồn kho |
 | `ProductImage` | `product_images` | Hình ảnh sản phẩm (nhiều ảnh / sản phẩm) |
 | `Order` | `orders` | Đơn hàng |
 | `OrderItem` | `order_items` | Chi tiết đơn — snapshot giá tại thời điểm đặt |
@@ -322,7 +322,8 @@ backend/
 │   │   ├── DataInitializer.java             ← Seed data (tài khoản mặc định)
 │   │   ├── OpenApiConfig.java               ← Swagger UI / OpenAPI config
 │   │   ├── Web2mProperties.java             ← Cấu hình webhook thanh toán
-│   │   └── WebMvcConfig.java                ← Static resource mapping (/uploads)
+│   │   ├── WebMvcConfig.java                ← Static resource mapping (/uploads, /assets)
+│   │   └── SpaController.java               ← SPA routing cho ngrok (serve index.html)
 │   │
 │   ├── security/
 │   │   ├── JwtTokenProvider.java            ← Tạo & validate JWT token
@@ -528,9 +529,9 @@ frontend/
 │   │   └── Layout/                   ← Navbar, Sidebar, Footer
 │   │
 │   ├── pages/
-│   │   ├── Home/                     ← Trang chủ — banner, danh mục, SP nổi bật
-│   │   ├── Shop/                     ← Cửa hàng — lọc, tìm kiếm, phân trang
-│   │   ├── ProductDetail/            ← Chi tiết SP — ảnh, size/màu, đánh giá
+│   │   ├── Home/                     ← Trang chủ — banner, SP nổi bật (8 SP), cam kết
+│   │   ├── Shop/                     ← Tất cả sản phẩm — lọc, tìm kiếm, phân trang
+│   │   ├── ProductDetail/            ← Chi tiết SP — ảnh, size/màu, bảng size popup, đánh giá
 │   │   ├── Cart/                     ← Giỏ hàng
 │   │   ├── Checkout/                 ← Thanh toán — địa chỉ, mã KM, phương thức
 │   │   ├── Payment/                  ← QR chuyển khoản ngân hàng
@@ -560,9 +561,9 @@ frontend/
 
 | Trang | Route | Mô tả |
 |-------|-------|--------|
-| Trang chủ | `/` | Hero banner, danh mục (ảnh), sản phẩm nổi bật |
-| Cửa hàng | `/shop` | Lọc theo danh mục / giá / giới tính, tìm kiếm, phân trang |
-| Chi tiết SP | `/product/:slug` | Gallery ảnh, chọn size & màu, đánh giá, SP liên quan |
+| Trang chủ | `/` | Hero banner, sản phẩm nổi bật (4 featured + 4 bán chạy), cam kết dịch vụ |
+| Tất cả sản phẩm | `/products` | Lọc theo danh mục / giá / giới tính, tìm kiếm, phân trang |
+| Chi tiết SP | `/product/:slug` | Gallery ảnh, chọn size & màu, popup bảng kích cỡ, SKU, đánh giá |
 | Giỏ hàng | `/cart` | Danh sách sản phẩm, cập nhật số lượng, xóa |
 | Thanh toán | `/checkout` | Chọn địa chỉ, nhập mã khuyến mãi, chọn phương thức |
 | Thanh toán QR | `/payment/:orderId` | Mã QR chuyển khoản VietQR, auto-polling |
@@ -632,10 +633,46 @@ Clothing-Store-Manage-Website/
 ├── frontend/                 ← React + Vite SPA
 │   ├── src/
 │   ├── package.json
+│   ├── .env.ngrok            ← Cấu hình cho chế độ public (relative URL)
 │   └── run.command           ← Script chạy macOS
+├── start-public.sh.command   ← Script public qua ngrok (double-click)
+├── start-public.sh           ← Script public qua ngrok (terminal)
 ├── .gitignore
 └── README.md
 ```
+
+---
+
+## Chia Sẻ Website Qua Ngrok
+
+Để cho bạn bè truy cập website từ internet (không cần deploy):
+
+### Yêu cầu
+- Cài ngrok: `brew install ngrok` (macOS)
+- Đăng ký tài khoản miễn phí tại [ngrok.com](https://ngrok.com)
+- Chạy `ngrok config add-authtoken <token>` một lần
+
+### Cách sử dụng
+
+Double-click file `start-public.sh.command` hoặc chạy:
+
+```bash
+./start-public.sh
+```
+
+Script tự động:
+1. Dọn dẹp services cũ (backend + ngrok)
+2. Build frontend với relative URL
+3. Khởi động backend (serve cả frontend từ `dist/`)
+4. Mở ngrok tunnel → hiển thị URL công khai
+
+| Thành phần | URL |
+|------------|-----|
+| Website | `https://xxx.ngrok-free.dev` |
+| API | `https://xxx.ngrok-free.dev/api` |
+| Webhook | `https://xxx.ngrok-free.dev/api/webhook/web2m` |
+
+> **Lưu ý**: Ngrok free tier chỉ hỗ trợ 1 tunnel. Mỗi lần restart ngrok, URL sẽ đổi.
 
 ---
 

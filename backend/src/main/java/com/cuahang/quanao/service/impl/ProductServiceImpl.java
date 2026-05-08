@@ -8,6 +8,7 @@ import com.cuahang.quanao.enums.Gender;
 import com.cuahang.quanao.exception.ResourceNotFoundException;
 import com.cuahang.quanao.repository.*;
 import lombok.RequiredArgsConstructor;
+import jakarta.persistence.EntityManager;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -16,6 +17,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.text.Normalizer;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -29,6 +32,7 @@ public class ProductServiceImpl {
     private final ProductVariantRepository variantRepository;
     private final ProductImageRepository imageRepository;
     private final ReviewRepository reviewRepository;
+    private final EntityManager entityManager;
 
     @Transactional
     public ProductResponse create(ProductRequest request) {
@@ -50,9 +54,13 @@ public class ProductServiceImpl {
         if (request.variants() != null) {
             AtomicInteger idx = new AtomicInteger(1);
             for (ProductRequest.VariantRequest vr : request.variants()) {
+                String sku = (vr.sku() != null && !vr.sku().isBlank())
+                    ? vr.sku()
+                    : generateSku(request.name(), idx.getAndIncrement());
                 ProductVariant variant = ProductVariant.builder()
                     .product(product).size(vr.size()).color(vr.color()).colorCode(vr.colorCode())
-                    .sku(product.getId() + "-" + vr.size() + "-" + idx.getAndIncrement())
+                    .imageIndex(vr.imageIndex())
+                    .sku(sku)
                     .priceAdjustment(vr.priceAdjustment() != null ? vr.priceAdjustment() : BigDecimal.ZERO)
                     .stockQuantity(vr.stockQuantity() != null ? vr.stockQuantity() : 0)
                     .isActive(true).build();
@@ -93,7 +101,52 @@ public class ProductServiceImpl {
             product.setCategory(cat);
         }
         productRepository.save(product);
-        return toResponse(product);
+
+        // Delete old variants and images via JPQL (bypasses Hibernate cache)
+        if (request.variants() != null) {
+            variantRepository.deleteByProductIdJpql(id);
+        }
+        if (request.imageUrls() != null) {
+            imageRepository.deleteByProductIdJpql(id);
+        }
+
+        // Clear Hibernate cache to avoid stale data
+        entityManager.flush();
+        entityManager.clear();
+
+        // Re-fetch clean product
+        Product freshProduct = productRepository.findById(id).orElseThrow();
+
+        // Insert new variants
+        if (request.variants() != null) {
+            AtomicInteger idx = new AtomicInteger(1);
+            for (ProductRequest.VariantRequest vr : request.variants()) {
+                String sku = (vr.sku() != null && !vr.sku().isBlank())
+                    ? vr.sku()
+                    : generateSku(freshProduct.getName(), idx.getAndIncrement());
+                ProductVariant variant = ProductVariant.builder()
+                    .product(freshProduct).size(vr.size()).color(vr.color()).colorCode(vr.colorCode())
+                    .imageIndex(vr.imageIndex())
+                    .sku(sku)
+                    .priceAdjustment(vr.priceAdjustment() != null ? vr.priceAdjustment() : BigDecimal.ZERO)
+                    .stockQuantity(vr.stockQuantity() != null ? vr.stockQuantity() : 0)
+                    .isActive(true).build();
+                variantRepository.save(variant);
+            }
+        }
+
+        // Insert new images
+        if (request.imageUrls() != null) {
+            AtomicInteger order = new AtomicInteger(0);
+            for (String url : request.imageUrls()) {
+                ProductImage image = ProductImage.builder()
+                    .product(freshProduct).imageUrl(url).sortOrder(order.getAndIncrement())
+                    .isPrimary(order.get() == 1).build();
+                imageRepository.save(image);
+            }
+        }
+
+        return toResponse(productRepository.findById(id).orElseThrow());
     }
 
     @Transactional
@@ -148,7 +201,50 @@ public class ProductServiceImpl {
     }
 
     public List<ProductResponse> getFeatured() {
-        return productRepository.findByIsFeaturedTrueAndIsActiveTrue().stream().map(this::toResponse).toList();
+        final int MAX_TOTAL = 8;
+        final int MAX_FEATURED = 4;
+
+        // 1) Lấy tối đa 4 sản phẩm được set nổi bật (gần nhất theo updatedAt)
+        List<Product> featured = productRepository
+            .findByIsFeaturedTrueAndIsActiveTrue()
+            .stream()
+            .sorted((a, b) -> b.getUpdatedAt().compareTo(a.getUpdatedAt()))
+            .limit(MAX_FEATURED)
+            .toList();
+
+        List<ProductResponse> result = new ArrayList<>(featured.stream().map(this::toResponse).toList());
+        java.util.Set<Long> usedIds = new java.util.HashSet<>(result.stream().map(ProductResponse::id).toList());
+
+        // 2) Nếu chưa đủ 8, bổ sung sản phẩm bán chạy nhất (không trùng)
+        if (result.size() < MAX_TOTAL) {
+            List<Long> bestSellingIds = productRepository
+                .findBestSellingProductIds(PageRequest.of(0, MAX_TOTAL + usedIds.size()));
+
+            for (Long pid : bestSellingIds) {
+                if (result.size() >= MAX_TOTAL) break;
+                if (usedIds.contains(pid)) continue;
+                productRepository.findById(pid).ifPresent(p -> {
+                    if (p.getIsActive()) {
+                        result.add(toResponse(p));
+                        usedIds.add(pid);
+                    }
+                });
+            }
+        }
+
+        // 3) Nếu vẫn chưa đủ 8, bổ sung sản phẩm mới nhất
+        if (result.size() < MAX_TOTAL) {
+            int remaining = MAX_TOTAL - result.size();
+            List<Long> excludeIds = new ArrayList<>(usedIds);
+            if (excludeIds.isEmpty()) excludeIds.add(0L);
+
+            List<Product> newest = productRepository
+                .findNewestExcluding(excludeIds, PageRequest.of(0, remaining));
+
+            result.addAll(newest.stream().map(this::toResponse).toList());
+        }
+
+        return result;
     }
 
     public List<ProductResponse> getRelated(Long productId) {
@@ -161,7 +257,7 @@ public class ProductServiceImpl {
     public ProductResponse toResponse(Product product) {
         List<ProductResponse.VariantResponse> variants = product.getVariants() != null
             ? product.getVariants().stream().map(v -> new ProductResponse.VariantResponse(
-                v.getId(), v.getSize().name(), v.getColor(), v.getColorCode(),
+                v.getId(), v.getSize(), v.getColor(), v.getColorCode(), v.getImageIndex(),
                 v.getSku(), v.getPriceAdjustment(), v.getStockQuantity(), v.getIsActive()
             )).toList() : List.of();
 
@@ -189,5 +285,20 @@ public class ProductServiceImpl {
     private String toSlug(String name) {
         return name.toLowerCase().replaceAll("[^a-z0-9\\s-]", "")
             .replaceAll("\\s+", "-").replaceAll("-+", "-").trim();
+    }
+
+    // Generate SKU: 4 initials of product name + day + month + year(2 digits) + "-" + index
+    private String generateSku(String productName, int index) {
+        String[] words = productName.trim().split("\\s+");
+        StringBuilder initials = new StringBuilder();
+        for (int i = 0; i < Math.min(4, words.length); i++) {
+            String word = Normalizer.normalize(words[i], Normalizer.Form.NFD)
+                .replaceAll("[\\u0300-\\u036f]", "")
+                .replace("đ", "d").replace("Đ", "D");
+            if (!word.isEmpty()) initials.append(Character.toUpperCase(word.charAt(0)));
+        }
+        LocalDate now = LocalDate.now();
+        String datePart = "" + now.getDayOfMonth() + now.getMonthValue() + String.valueOf(now.getYear()).substring(2);
+        return String.format("%s%s-%02d", initials, datePart, index);
     }
 }

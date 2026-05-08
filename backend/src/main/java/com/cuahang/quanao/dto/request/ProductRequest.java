@@ -1,7 +1,6 @@
 package com.cuahang.quanao.dto.request;
 
 import com.cuahang.quanao.enums.Gender;
-import com.cuahang.quanao.enums.ProductSize;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
@@ -21,9 +20,11 @@ public record ProductRequest(
     List<String> imageUrls
 ) {
     public record VariantRequest(
-        ProductSize size,
+        String sku,
+        String size,
         String color,
         String colorCode,
+        Integer imageIndex,
         BigDecimal priceAdjustment,
         Integer stockQuantity
     ) {}

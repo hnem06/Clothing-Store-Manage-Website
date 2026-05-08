@@ -21,7 +21,7 @@ export default function Shop() {
   const sort = searchParams.get('sort') || 'newest';
 
   useEffect(() => {
-    getFlatCategories().then(r => setCategories(r.data.data)).catch(() => {});
+    getFlatCategories().then(r => setCategories(r.data.data)).catch(() => { });
   }, []);
 
   useEffect(() => {
@@ -45,7 +45,7 @@ export default function Shop() {
     <div className="section">
       <div className="container">
         <div style={{ marginBottom: 32 }}>
-          <h1 style={{ fontSize: '1.8rem', fontWeight: 700, marginBottom: 24 }}>Cửa Hàng</h1>
+          <h1 style={{ fontSize: '1.8rem', fontWeight: 700, marginBottom: 24 }}>Tất Cả Sản Phẩm</h1>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, background: 'white', padding: 20, borderRadius: 12, boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>
             <Input prefix={<SearchOutlined />} placeholder="Tìm kiếm sản phẩm..." value={keyword}
               onChange={e => updateFilter('keyword', e.target.value)} style={{ width: 240, borderRadius: 8 }} allowClear />
@@ -57,7 +57,7 @@ export default function Shop() {
               options={[{ value: 'NAM', label: 'Nam' }, { value: 'NU', label: 'Nữ' }, { value: 'UNISEX', label: 'Unisex' }]} />
             <Select value={sort} onChange={v => updateFilter('sort', v)} style={{ width: 160 }}
               options={[{ value: 'newest', label: 'Mới nhất' }, { value: 'price_asc', label: 'Giá thấp → cao' },
-                { value: 'price_desc', label: 'Giá cao → thấp' }, { value: 'popular', label: 'Phổ biến' }]} />
+              { value: 'price_desc', label: 'Giá cao → thấp' }, { value: 'popular', label: 'Phổ biến' }]} />
           </div>
           {(categoryId || gender || keyword) && (
             <div style={{ marginTop: 12, display: 'flex', gap: 8, alignItems: 'center' }}>

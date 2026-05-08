@@ -45,31 +45,33 @@ public class SecurityConfig {
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
 
-                        // Public endpoints
+                        // ===== API PUBLIC endpoints =====
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/api/webhook/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/products/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/categories/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/reviews/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/settings/public").permitAll()
-                        .requestMatchers("/uploads/**").permitAll()
 
-                        // Admin endpoints
+                        // ===== API ADMIN endpoints =====
                         .requestMatchers("/api/dashboard/**").hasRole("ADMIN")
                         .requestMatchers("/api/users/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/categories/**").hasAnyRole("ADMIN", "STAFF")
                         .requestMatchers(HttpMethod.PUT, "/api/categories/**").hasAnyRole("ADMIN", "STAFF")
                         .requestMatchers(HttpMethod.DELETE, "/api/categories/**").hasAnyRole("ADMIN", "STAFF")
 
-                        // Staff+ endpoints
+                        // ===== API STAFF+ endpoints =====
                         .requestMatchers(HttpMethod.POST, "/api/upload/**").hasAnyRole("ADMIN", "STAFF")
                         .requestMatchers(HttpMethod.POST, "/api/products/**").hasAnyRole("ADMIN", "STAFF")
                         .requestMatchers(HttpMethod.PUT, "/api/products/**").hasAnyRole("ADMIN", "STAFF")
                         .requestMatchers(HttpMethod.DELETE, "/api/products/**").hasAnyRole("ADMIN", "STAFF")
                         .requestMatchers("/api/inventory/**").hasAnyRole("ADMIN", "STAFF")
 
-                        // Authenticated endpoints
-                        .anyRequest().authenticated())
+                        // ===== Tất cả API khác cần đăng nhập =====
+                        .requestMatchers("/api/**").authenticated()
+
+                        // ===== Non-API: Frontend + uploads + static → PUBLIC =====
+                        .anyRequest().permitAll())
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();

@@ -11,7 +11,7 @@ public record ProductResponse(
     Double avgRating, Integer reviewCount, Integer totalStock, Boolean isFeatured
 ) {
     public record VariantResponse(
-        Long id, String size, String color, String colorCode,
+        Long id, String size, String color, String colorCode, Integer imageIndex,
         String sku, BigDecimal priceAdjustment, Integer stockQuantity, Boolean isActive
     ) {}
     public record ImageResponse(Long id, String imageUrl, String altText, Boolean isPrimary) {}

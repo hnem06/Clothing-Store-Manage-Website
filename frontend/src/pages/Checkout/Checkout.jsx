@@ -148,7 +148,7 @@ export default function Checkout() {
             subTitle={`Mã đơn hàng: ${success.orderCode}. Tổng thanh toán: ${formatVND(success.totalAmount)}`}
             extra={[
               <Button type="primary" key="orders" onClick={() => navigate('/orders')}>Xem đơn hàng</Button>,
-              <Button key="shop" onClick={() => navigate('/shop')}>Tiếp tục mua sắm</Button>
+              <Button key="shop" onClick={() => navigate('/products')}>Tiếp tục mua sắm</Button>
             ]} />
         </div>
       </div>

@@ -130,7 +130,7 @@ export default function PaymentWaiting() {
               <Button type="primary" key="orders" onClick={() => navigate('/orders')}>
                 Xem đơn hàng
               </Button>,
-              <Button key="shop" onClick={() => navigate('/shop')}>
+              <Button key="shop" onClick={() => navigate('/products')}>
                 Tiếp tục mua sắm
               </Button>
             ]}

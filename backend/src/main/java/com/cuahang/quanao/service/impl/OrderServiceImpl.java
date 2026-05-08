@@ -61,7 +61,7 @@ public class OrderServiceImpl {
             OrderItem orderItem = OrderItem.builder()
                 .variant(variant)
                 .productName(variant.getProduct().getName())
-                .size(variant.getSize().name())
+                .size(variant.getSize())
                 .color(variant.getColor())
                 .quantity(item.quantity())
                 .unitPrice(unitPrice)

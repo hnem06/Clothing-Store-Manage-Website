@@ -1,6 +1,5 @@
 package com.cuahang.quanao.entity;
 
-import com.cuahang.quanao.enums.ProductSize;
 import jakarta.persistence.*;
 import lombok.*;
 import java.math.BigDecimal;
@@ -19,15 +18,17 @@ public class ProductVariant {
     @JoinColumn(name = "product_id", nullable = false)
     private Product product;
 
-    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private ProductSize size;
+    private String size;
 
     @Column(nullable = false)
     private String color;
 
     @Column(name = "color_code")
     private String colorCode;
+
+    @Column(name = "image_index")
+    private Integer imageIndex;
 
     @Column(nullable = false, unique = true)
     private String sku;

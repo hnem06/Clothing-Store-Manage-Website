@@ -36,7 +36,7 @@ export default function CartPage() {
 
         {!cart || cart.items?.length === 0 ? (
           <Empty description="Giỏ hàng trống">
-            <Button type="primary" onClick={() => navigate('/shop')}>Đi mua sắm</Button>
+            <Button type="primary" onClick={() => navigate('/products')}>Đi mua sắm</Button>
           </Empty>
         ) : (
           <>
