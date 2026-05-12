@@ -14,7 +14,8 @@ public record OrderResponse(
 ) {
     public record OrderItemResponse(
         Long id, String productName, String size, String color,
-        Integer quantity, BigDecimal unitPrice, BigDecimal totalPrice
+        Integer quantity, BigDecimal unitPrice, BigDecimal totalPrice,
+        Long productId, String productSlug, String imageUrl
     ) {}
     public record PaymentResponse(String method, String status, BigDecimal amount, String transactionId) {}
 }

@@ -34,6 +34,9 @@ export default function Login() {
           <Form.Item name="password" rules={[{ required: true, message: 'Nhập mật khẩu' }]}>
             <Input.Password prefix={<LockOutlined />} placeholder="Mật khẩu" style={{ borderRadius: 10, height: 48 }} />
           </Form.Item>
+          <div style={{ textAlign: 'right', marginBottom: 8 }}>
+            <Link to="/forgot-password" style={{ color: '#6C5CE7', fontSize: '0.9rem' }}>Quên mật khẩu?</Link>
+          </div>
           <Button type="primary" htmlType="submit" block loading={loading}
             style={{ height: 50, borderRadius: 12, fontWeight: 600, fontSize: '1rem', marginTop: 8 }}>
             Đăng nhập

@@ -1,11 +1,15 @@
 package com.cuahang.quanao.service.impl;
 
+import com.cuahang.quanao.dto.request.ChangePasswordRequest;
 import com.cuahang.quanao.dto.request.LoginRequest;
 import com.cuahang.quanao.dto.request.RegisterRequest;
+import com.cuahang.quanao.dto.request.UpdateProfileRequest;
 import com.cuahang.quanao.dto.response.JwtResponse;
 import com.cuahang.quanao.dto.response.UserResponse;
+import com.cuahang.quanao.entity.PasswordResetToken;
 import com.cuahang.quanao.entity.User;
 import com.cuahang.quanao.enums.Role;
+import com.cuahang.quanao.repository.PasswordResetTokenRepository;
 import com.cuahang.quanao.exception.BadRequestException;
 import com.cuahang.quanao.repository.UserRepository;
 import com.cuahang.quanao.security.JwtTokenProvider;
@@ -22,6 +26,7 @@ import org.springframework.stereotype.Service;
 public class AuthServiceImpl {
 
     private final UserRepository userRepository;
+    private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider tokenProvider;
     private final AuthenticationManager authenticationManager;
@@ -68,5 +73,54 @@ public class AuthServiceImpl {
         return new UserResponse(user.getId(), user.getEmail(), user.getFullName(),
             user.getPhone(), user.getAvatarUrl(), user.getRole().name(), user.getIsActive(), user.getLockReason(),
             user.getBalance() != null ? user.getBalance() : java.math.BigDecimal.ZERO);
+    }
+
+    public UserResponse updateProfile(UpdateProfileRequest request) {
+        User user = getCurrentUser();
+        user.setFullName(request.fullName());
+        user.setPhone(request.phone());
+        userRepository.save(user);
+        return toUserResponse(user);
+    }
+
+    public void changePassword(ChangePasswordRequest request) {
+        User user = getCurrentUser();
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
+            throw new BadRequestException("Mật khẩu hiện tại không đúng");
+        }
+        user.setPassword(passwordEncoder.encode(request.newPassword()));
+        userRepository.save(user);
+    }
+
+    public String forgotPassword(String email) {
+        User user = userRepository.findByEmail(email).orElse(null);
+        if (user == null) {
+            throw new BadRequestException("Email không tồn tại trong hệ thống");
+        }
+        String token = java.util.UUID.randomUUID().toString();
+        PasswordResetToken resetToken = PasswordResetToken.builder()
+            .token(token)
+            .user(user)
+            .expiryDate(java.time.LocalDateTime.now().plusHours(1))
+            .used(false)
+            .build();
+        passwordResetTokenRepository.save(resetToken);
+        return token;
+    }
+
+    public void resetPassword(String token, String newPassword) {
+        PasswordResetToken resetToken = passwordResetTokenRepository.findByToken(token)
+            .orElseThrow(() -> new BadRequestException("Token không hợp lệ"));
+        if (resetToken.isExpired()) {
+            throw new BadRequestException("Token đã hết hạn");
+        }
+        if (Boolean.TRUE.equals(resetToken.getUsed())) {
+            throw new BadRequestException("Token đã được sử dụng");
+        }
+        User user = resetToken.getUser();
+        user.setPassword(passwordEncoder.encode(newPassword));
+        userRepository.save(user);
+        resetToken.setUsed(true);
+        passwordResetTokenRepository.save(resetToken);
     }
 }

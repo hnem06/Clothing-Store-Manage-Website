@@ -1,6 +1,6 @@
 import { Outlet, Link, useNavigate } from 'react-router-dom';
 import { Badge, Button, Dropdown, Space, Typography } from 'antd';
-import { ShoppingCartOutlined, UserOutlined, LogoutOutlined, HistoryOutlined, DashboardOutlined, WalletOutlined } from '@ant-design/icons';
+import { ShoppingCartOutlined, UserOutlined, LogoutOutlined, HistoryOutlined, DashboardOutlined, WalletOutlined, ProfileOutlined, HeartOutlined } from '@ant-design/icons';
 import { useAuth } from '../../context/AuthContext';
 import { formatVND } from '../../utils/helpers';
 import { useSettings } from '../../context/SettingContext';
@@ -15,6 +15,8 @@ export default function MainLayout() {
   const userMenuItems = user ? [
     { key: 'name', label: <Text strong>{user.fullName}</Text>, disabled: true },
     { type: 'divider' },
+    { key: 'profile', label: 'Tài khoản', icon: <ProfileOutlined />, onClick: () => navigate('/profile') },
+    { key: 'wishlist', label: 'Yêu thích', icon: <HeartOutlined />, onClick: () => navigate('/wishlist') },
     { key: 'orders', label: 'Đơn hàng', icon: <HistoryOutlined />, onClick: () => navigate('/orders') },
     ...(isAdmin || isStaff ? [{ key: 'admin', label: 'Quản trị', icon: <DashboardOutlined />, onClick: () => navigate('/admin') }] : []),
     { type: 'divider' },

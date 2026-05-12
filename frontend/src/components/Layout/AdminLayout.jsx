@@ -1,6 +1,6 @@
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import { Layout, Menu } from 'antd';
-import { DashboardOutlined, ShoppingOutlined, OrderedListOutlined, ArrowLeftOutlined, AppstoreOutlined, TeamOutlined, SettingOutlined } from '@ant-design/icons';
+import { DashboardOutlined, ShoppingOutlined, OrderedListOutlined, ArrowLeftOutlined, AppstoreOutlined, TeamOutlined, SettingOutlined, TagOutlined, StarOutlined, ContainerOutlined } from '@ant-design/icons';
 
 const { Sider, Content, Header } = Layout;
 
@@ -13,7 +13,10 @@ export default function AdminLayout() {
     { key: '/admin/products', icon: <ShoppingOutlined />, label: 'Sản phẩm' },
     { key: '/admin/categories', icon: <AppstoreOutlined />, label: 'Danh mục' },
     { key: '/admin/orders', icon: <OrderedListOutlined />, label: 'Đơn hàng' },
-    { key: '/admin/users', icon: <TeamOutlined />, label: 'Người dùng' },
+    { key: '/admin/promotions', icon: <TagOutlined />, label: 'Khuyến mãi' },
+    { key: '/admin/users', icon: <TeamOutlined />, label: 'Ngưởi dùng' },
+    { key: '/admin/reviews', icon: <StarOutlined />, label: 'Đánh giá' },
+    { key: '/admin/inventory', icon: <ContainerOutlined />, label: 'Kho hàng' },
     { key: '/admin/settings', icon: <SettingOutlined />, label: 'Cấu hình' },
   ];
 
