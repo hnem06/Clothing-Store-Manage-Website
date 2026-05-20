@@ -1,8 +1,7 @@
-import { Outlet, Link, useNavigate } from 'react-router-dom';
-import { Badge, Button, Dropdown, Space, Typography } from 'antd';
-import { ShoppingCartOutlined, UserOutlined, LogoutOutlined, HistoryOutlined, DashboardOutlined, WalletOutlined, ProfileOutlined, HeartOutlined } from '@ant-design/icons';
+import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
+import { Badge, Button, Dropdown, Typography } from 'antd';
+import { ShoppingCartOutlined, UserOutlined, LogoutOutlined, HistoryOutlined, DashboardOutlined, ProfileOutlined, HeartOutlined } from '@ant-design/icons';
 import { useAuth } from '../../context/AuthContext';
-import { formatVND } from '../../utils/helpers';
 import { useSettings } from '../../context/SettingContext';
 
 const { Text } = Typography;
@@ -11,6 +10,7 @@ export default function MainLayout() {
   const { user, logout, isAdmin, isStaff } = useAuth();
   const { settings } = useSettings();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const userMenuItems = user ? [
     { key: 'name', label: <Text strong>{user.fullName}</Text>, disabled: true },
@@ -25,80 +25,68 @@ export default function MainLayout() {
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-      <nav className="navbar">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', maxWidth: 1200, margin: '0 auto' }}>
-          <Link to="/" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontSize: 28, fontWeight: 800, background: 'linear-gradient(135deg, #6C5CE7, #A29BFE)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-              FASHION
-            </span>
-          </Link>
-          <Space size={24}>
-            <Link to="/products" style={{ color: '#2D3436', textDecoration: 'none', fontWeight: 500, fontSize: '0.95rem' }}>Tất cả sản phẩm</Link>
+      <div className="announcement-bar">Miễn phí vận chuyển cho đơn từ 500.000đ. Đổi trả trong 30 ngày.</div>
+
+      <header className="navbar" id="navbar">
+        <div className="navbar-inner">
+          <Link to="/" className="logo">FASHION</Link>
+
+          <ul className="menu">
+            <li><Link to="/products">Cửa hàng</Link></li>
+            <li><Link to="/products?sort=newest">Hàng mới</Link></li>
+            <li><Link to="/products?sort=popular">Bán chạy</Link></li>
+            <li><Link to="/products?gender=MALE">Nam</Link></li>
+            <li><Link to="/products?gender=FEMALE">Nữ</Link></li>
+            <li><Link to="/products">Unisex</Link></li>
+            <li><Link to="/products?sale=true" className="sale">Outlet</Link></li>
+          </ul>
+
+          <div className="nav-actions">
             {user ? (
               <>
-                {/* Balance display */}
-                {user.balance > 0 && (
-                  <div style={{
-                    display: 'flex', alignItems: 'center', gap: 6,
-                    background: 'linear-gradient(135deg, #00b894, #00cec9)',
-                    padding: '4px 12px', borderRadius: 20,
-                    cursor: 'default', userSelect: 'none'
-                  }}>
-                    <WalletOutlined style={{ color: 'white', fontSize: 14 }} />
-                    <span style={{ color: 'white', fontWeight: 600, fontSize: '0.85rem' }}>
-                      {formatVND(user.balance)}
-                    </span>
-                  </div>
-                )}
-                <Link to="/cart">
+                <Link to="/cart" className="icon-btn">
                   <Badge count={0} size="small">
-                    <ShoppingCartOutlined style={{ fontSize: 22, color: '#2D3436' }} />
+                    <ShoppingCartOutlined style={{ fontSize: 20, color: 'var(--text)' }} />
                   </Badge>
                 </Link>
                 <Dropdown menu={{ items: userMenuItems }} placement="bottomRight" trigger={['click']}>
-                  <Button type="text" shape="circle" icon={<UserOutlined />} style={{ background: '#f0f0f0' }} />
+                  <Button type="text" shape="circle" icon={<UserOutlined />} style={{ border: '1px solid var(--border)', color: 'var(--primary)' }} />
                 </Dropdown>
               </>
             ) : (
-              <Space>
-                <Button onClick={() => navigate('/login')}>Đăng nhập</Button>
-                <Button type="primary" onClick={() => navigate('/register')}>Đăng ký</Button>
-              </Space>
+              <Button className="btn btn-outline nav-login" onClick={() => navigate('/login')}>Đăng nhập</Button>
             )}
-          </Space>
+          </div>
         </div>
-      </nav>
-      <main style={{ flex: 1 }}>
+      </header>
+
+      <main style={{ flex: 1 }} key={location.pathname}>
         <Outlet />
       </main>
+
       <footer className="footer">
         <div className="container">
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 40 }}>
+          <p className="footer-note">Giá và khuyến mãi có thể thay đổi theo thời điểm. Hình ảnh chỉ mang tính minh họa.</p>
+          <div className="footer-grid">
             <div>
-              <h3 style={{ marginBottom: 16, fontSize: '1.3rem' }}>FASHION</h3>
-              <p style={{ color: '#b2bec3', lineHeight: 1.8 }}>Thời trang chất lượng cao, phong cách hiện đại dành cho bạn.</p>
+              <h4>Fashion</h4>
+              <p>Hotline: {settings?.hotline || 'Chưa thiết lập'}</p>
+              <p>Email: {settings?.email || 'Chưa thiết lập'}</p>
             </div>
             <div>
-              <h4 style={{ marginBottom: 16 }}>Liên kết Mạng Xã Hội</h4>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <Link to={settings?.facebookLink || "#"} target="_blank" rel="noopener noreferrer">Facebook</Link>
-                <Link to={settings?.instagramLink || "#"} target="_blank" rel="noopener noreferrer">Instagram</Link>
-                <Link to={settings?.tiktokLink || "#"} target="_blank" rel="noopener noreferrer">Tiktok</Link>
-              </div>
+              <h4>Hỗ trợ</h4>
+              <p><Link to="#">Chính sách đổi trả</Link></p>
+              <p><Link to="#">Chính sách vận chuyển</Link></p>
             </div>
             <div>
-              <h4 style={{ marginBottom: 16 }}>Liên hệ</h4>
-              <p style={{ color: '#b2bec3', lineHeight: 1.8 }}>{settings?.address || 'Chưa thiết lập'}</p>
-              <p style={{ color: '#b2bec3' }}>{settings?.hotline || 'Chưa thiết lập'}</p>
-              <p style={{ color: '#b2bec3' }}>{settings?.email || 'Chưa thiết lập'}</p>
+              <h4>Kết nối</h4>
+              <p><Link to={settings?.facebookLink || '#'} target="_blank" rel="noopener noreferrer">Facebook</Link></p>
+              <p><Link to={settings?.instagramLink || '#'} target="_blank" rel="noopener noreferrer">Instagram</Link></p>
+              <p><Link to={settings?.tiktokLink || '#'} target="_blank" rel="noopener noreferrer">TikTok</Link></p>
             </div>
-          </div>
-          <div style={{ borderTop: '1px solid #636e72', marginTop: 32, paddingTop: 20, textAlign: 'center', color: '#b2bec3', fontSize: '0.85rem' }}>
-            {settings?.copyrightText || 'Chưa thiết lập'}
           </div>
         </div>
       </footer>
     </div>
   );
 }
-
