@@ -7,6 +7,7 @@ import com.cuahang.quanao.entity.*;
 import com.cuahang.quanao.enums.Gender;
 import com.cuahang.quanao.exception.ResourceNotFoundException;
 import com.cuahang.quanao.repository.*;
+import com.cuahang.quanao.service.ProductService;
 import lombok.RequiredArgsConstructor;
 import jakarta.persistence.EntityManager;
 import org.springframework.data.domain.Page;
@@ -25,7 +26,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 @Service
 @RequiredArgsConstructor
-public class ProductServiceImpl {
+public class ProductServiceImpl implements ProductService {
 
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;

@@ -7,7 +7,7 @@ export default function Maintenance() {
     return (
         <div style={{ height: '100vh', display: 'flex', justifyContent: 'center', alignItems: 'center', background: '#f5f5f5' }}>
             <Result
-                icon={<SettingOutlined style={{ color: '#6C5CE7' }} />}
+                icon={<SettingOutlined style={{ color: '#000000' }} />}
                 title="Hệ Thống Đang Bảo Trì"
                 subTitle="Xin lỗi vì sự bất tiện này. Chúng tôi đang nâng cấp hệ thống và sẽ quay lại sớm nhất."
                 extra={

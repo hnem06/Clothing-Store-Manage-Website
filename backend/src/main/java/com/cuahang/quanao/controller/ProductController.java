@@ -5,7 +5,7 @@ import com.cuahang.quanao.dto.response.ApiResponse;
 import com.cuahang.quanao.dto.response.PagedResponse;
 import com.cuahang.quanao.dto.response.ProductResponse;
 import com.cuahang.quanao.enums.Gender;
-import com.cuahang.quanao.service.impl.ProductServiceImpl;
+import com.cuahang.quanao.service.ProductService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -21,7 +21,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ProductController {
 
-    private final ProductServiceImpl productService;
+    private final ProductService productService;
 
     @GetMapping
     public ResponseEntity<ApiResponse<PagedResponse<ProductResponse>>> filter(

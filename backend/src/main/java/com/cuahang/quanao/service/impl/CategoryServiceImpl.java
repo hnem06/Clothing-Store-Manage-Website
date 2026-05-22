@@ -5,6 +5,7 @@ import com.cuahang.quanao.entity.Category;
 import com.cuahang.quanao.exception.BadRequestException;
 import com.cuahang.quanao.exception.ResourceNotFoundException;
 import com.cuahang.quanao.repository.CategoryRepository;
+import com.cuahang.quanao.service.CategoryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -13,7 +14,7 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
-public class CategoryServiceImpl {
+public class CategoryServiceImpl implements CategoryService {
 
     private final CategoryRepository categoryRepository;
 

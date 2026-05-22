@@ -1,15 +1,19 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Row, Col, Button, Tag, Rate, InputNumber, Spin, message, Breadcrumb, Divider, Modal } from 'antd';
-import { ShoppingCartOutlined, HeartOutlined, CheckOutlined, ColumnHeightOutlined } from '@ant-design/icons';
+import { ShoppingCartOutlined, HeartOutlined, HeartFilled, CheckOutlined, ColumnHeightOutlined } from '@ant-design/icons';
 import { getProductBySlug } from '../../api/productApi';
 import { addToCart } from '../../api/cartApi';
+import { getProductReviews, createReview, canReview as canReviewApi } from '../../api/reviewApi';
+import { addToWishlist, removeFromWishlist, getMyWishlist } from '../../api/wishlistApi';
 import { formatVND, formatSize, getImageUrl } from '../../utils/helpers';
 import { useAuth } from '../../context/AuthContext';
+import { useCart } from '../../context/CartContext';
 
 export default function ProductDetail() {
   const { slug } = useParams();
   const { user } = useAuth();
+  const { refreshCart } = useCart();
   const navigate = useNavigate();
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -19,6 +23,19 @@ export default function ProductDetail() {
   const [mainImage, setMainImage] = useState(0);
   const [adding, setAdding] = useState(false);
   const [sizeChartOpen, setSizeChartOpen] = useState(false);
+  const [reviews, setReviews] = useState([]);
+  const [reviewLoading, setReviewLoading] = useState(false);
+  const [reviewPage, setReviewPage] = useState(0);
+  const [reviewTotal, setReviewTotal] = useState(0);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [isWishlisted, setIsWishlisted] = useState(false);
+  const [wishlistLoading, setWishlistLoading] = useState(false);
+  const [canReviewProduct, setCanReviewProduct] = useState(false);
+  const [descExpanded, setDescExpanded] = useState(false);
+  const [descOverflow, setDescOverflow] = useState(false);
+  const descRef = useRef(null);
 
   useEffect(() => {
     setLoading(true);
@@ -35,6 +52,78 @@ export default function ProductDetail() {
       }
     }).finally(() => setLoading(false));
   }, [slug]);
+
+  useEffect(() => {
+    if (descRef.current) {
+      setDescOverflow(descRef.current.scrollHeight > 320);
+    }
+  }, [product?.description]);
+
+  const fetchReviews = () => {
+    if (!product?.id) return;
+    setReviewLoading(true);
+    getProductReviews(product.id, reviewPage, 5)
+      .then(r => {
+        const data = r.data.data;
+        setReviews(data.content || []);
+        setReviewTotal(data.totalElements || 0);
+      })
+      .catch(() => { })
+      .finally(() => setReviewLoading(false));
+  };
+
+  useEffect(() => { fetchReviews(); }, [product?.id, reviewPage]);
+
+  useEffect(() => {
+    if (!user || !product?.id) return;
+    getMyWishlist()
+      .then(r => {
+        const list = r.data.data || [];
+        setIsWishlisted(list.some(i => i.productId === product.id));
+      })
+      .catch(() => { });
+    canReviewApi(product.id)
+      .then(r => setCanReviewProduct(r.data.data === true))
+      .catch(() => setCanReviewProduct(false));
+  }, [user, product?.id]);
+
+  const handleToggleWishlist = async () => {
+    if (!user) { navigate('/login'); return; }
+    setWishlistLoading(true);
+    try {
+      if (isWishlisted) {
+        await removeFromWishlist(product.id);
+        message.success('Đã xóa khỏi yêu thích');
+        setIsWishlisted(false);
+      } else {
+        await addToWishlist(product.id);
+        message.success('Đã thêm vào yêu thích');
+        setIsWishlisted(true);
+      }
+    } catch (e) {
+      message.error(e.response?.data?.message || 'Lỗi');
+    } finally {
+      setWishlistLoading(false);
+    }
+  };
+
+  const handleSubmitReview = async () => {
+    if (!user) { navigate('/login'); return; }
+    if (!reviewComment.trim()) { message.warning('Vui lòng nhập nội dung đánh giá'); return; }
+    setSubmittingReview(true);
+    try {
+      await createReview(product.id, { rating: reviewRating, comment: reviewComment.trim() });
+      message.success('Đánh giá đã được gửi, chờ phê duyệt');
+      setReviewComment('');
+      setReviewRating(5);
+      setCanReviewProduct(false);
+      fetchReviews();
+    } catch (e) {
+      message.error(e.response?.data?.message || 'Không thể gửi đánh giá');
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
 
   if (loading) return <div style={{ textAlign: 'center', padding: 100 }}><Spin size="large" /></div>;
   if (!product) return <div style={{ padding: 100, textAlign: 'center' }}>Sản phẩm không tồn tại</div>;
@@ -66,6 +155,7 @@ export default function ProductDetail() {
     try {
       await addToCart({ variantId: selectedVariant.id, quantity });
       message.success('Đã thêm vào giỏ hàng!');
+      refreshCart();
     } catch (e) { message.error(e.response?.data?.message || 'Lỗi'); }
     finally { setAdding(false); }
   };
@@ -92,7 +182,7 @@ export default function ProductDetail() {
                     <div key={i} onClick={() => setMainImage(i)}
                       style={{
                         width: 72, height: 72, borderRadius: 8, overflow: 'hidden', cursor: 'pointer',
-                        border: mainImage === i ? '3px solid #6C5CE7' : '3px solid transparent', transition: 'all 0.2s'
+                        border: mainImage === i ? '3px solid #000000' : '3px solid transparent', transition: 'all 0.2s'
                       }}>
                       <img src={getImageUrl(img.imageUrl)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                     </div>
@@ -111,10 +201,19 @@ export default function ProductDetail() {
             </div>
 
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: 12 }}>
-              <span style={{ fontSize: '2rem', fontWeight: 700, color: '#6C5CE7' }}>{formatVND(finalPrice)}</span>
+              <span style={{ fontSize: '2rem', fontWeight: 700, color: '#000000' }}>{formatVND(finalPrice)}</span>
               {product.salePrice && <span style={{ fontSize: '1.1rem', color: '#b2bec3', textDecoration: 'line-through' }}>{formatVND(product.basePrice)}</span>}
               {product.salePrice && <Tag color="red">-{Math.round((1 - product.salePrice / product.basePrice) * 100)}%</Tag>}
             </div>
+
+            <Button
+              icon={isWishlisted ? <HeartFilled style={{ color: '#e17055' }} /> : <HeartOutlined />}
+              loading={wishlistLoading}
+              onClick={handleToggleWishlist}
+              style={{ marginBottom: 16 }}
+            >
+              {isWishlisted ? 'Đã yêu thích' : 'Thêm vào yêu thích'}
+            </Button>
 
             {selectedVariant?.sku && (
               <div style={{ marginBottom: 24, display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -194,15 +293,100 @@ export default function ProductDetail() {
             {/* Description */}
             <div>
               <h3 style={{ marginBottom: 12 }}>Mô tả sản phẩm</h3>
-              <div
-                style={{ color: '#636E72', lineHeight: 1.8 }}
-                dangerouslySetInnerHTML={{ __html: product.description || '' }}
-              />
+              <div style={{ position: 'relative' }}>
+                <div
+                  ref={descRef}
+                  style={{
+                    color: '#636E72', lineHeight: 1.8,
+                    maxHeight: descExpanded ? 'none' : 320,
+                    overflow: 'hidden',
+                    transition: 'max-height 0.35s ease',
+                    wordBreak: 'break-word',
+                    overflowWrap: 'break-word',
+                  }}
+                  dangerouslySetInnerHTML={{ __html: product.description || '' }}
+                />
+                {descOverflow && !descExpanded && (
+                  <div style={{
+                    position: 'absolute', bottom: 0, left: 0, right: 0, height: 60,
+                    background: 'linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,1))',
+                    pointerEvents: 'none',
+                  }} />
+                )}
+              </div>
+              {descOverflow && (
+                <div
+                  onClick={() => setDescExpanded(prev => !prev)}
+                  style={{
+                    color: '#000000', cursor: 'pointer', fontWeight: 600,
+                    marginTop: 8, fontSize: '0.9rem', userSelect: 'none',
+                    display: 'inline-flex', alignItems: 'center', gap: 4,
+                  }}
+                >
+                  {descExpanded ? 'Thu gọn' : 'Xem thêm'}
+                </div>
+              )}
               <div style={{ marginTop: 16, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 {product.brand && <div><strong>Thương hiệu:</strong> {product.brand}</div>}
                 {product.material && <div><strong>Chất liệu:</strong> {product.material}</div>}
                 {product.gender && <div><strong>Giới tính:</strong> {product.gender === 'NAM' ? 'Nam' : product.gender === 'NU' ? 'Nữ' : 'Unisex'}</div>}
               </div>
+            </div>
+
+            <Divider />
+
+            {/* Reviews */}
+            <div>
+              <h3 style={{ marginBottom: 16 }}>Đánh giá ({reviewTotal})</h3>
+
+              {/* Review Form */}
+              {canReviewProduct && (
+                <div style={{ background: '#f8f9fa', borderRadius: 12, padding: 16, marginBottom: 20 }}>
+                  <div style={{ fontWeight: 600, marginBottom: 8 }}>Viết đánh giá</div>
+                  <Rate value={reviewRating} onChange={setReviewRating} style={{ marginBottom: 8, display: 'block' }} />
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <input
+                      type="text"
+                      placeholder="Chia sẻ trải nghiệm của bạn..."
+                      value={reviewComment}
+                      onChange={e => setReviewComment(e.target.value)}
+                      style={{
+                        flex: 1, padding: '10px 14px', borderRadius: 8, border: '1px solid #d9d9d9',
+                        fontSize: 14, outline: 'none'
+                      }}
+                      onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSubmitReview(); } }}
+                    />
+                    <Button type="primary" loading={submittingReview} onClick={handleSubmitReview}>
+                      Gửi
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {/* Review List */}
+              {reviewLoading ? (
+                <Spin />
+              ) : reviews.length === 0 ? (
+                <div style={{ color: '#888', textAlign: 'center', padding: 24 }}>Chưa có đánh giá nào</div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                  {reviews.map(r => (
+                    <div key={r.id} style={{ borderBottom: '1px solid #f0f0f0', paddingBottom: 16 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                        <span style={{ fontWeight: 600 }}>{r.userName || 'Khách hàng'}</span>
+                        <Rate disabled defaultValue={r.rating} style={{ fontSize: 12 }} />
+                      </div>
+                      <div style={{ color: '#636E72', fontSize: '0.9rem' }}>{r.comment}</div>
+                    </div>
+                  ))}
+                  {reviewTotal > 5 && (
+                    <div style={{ display: 'flex', justifyContent: 'center', gap: 8 }}>
+                      <Button disabled={reviewPage === 0} onClick={() => setReviewPage(p => p - 1)}>Trước</Button>
+                      <Button disabled={(reviewPage + 1) * 5 >= reviewTotal} onClick={() => setReviewPage(p => p + 1)}>Sau</Button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </Col>
         </Row>

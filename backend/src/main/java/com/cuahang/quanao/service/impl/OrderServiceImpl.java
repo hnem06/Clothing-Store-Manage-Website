@@ -8,6 +8,7 @@ import com.cuahang.quanao.entity.*;
 import com.cuahang.quanao.enums.*;
 import com.cuahang.quanao.exception.*;
 import com.cuahang.quanao.repository.*;
+import com.cuahang.quanao.service.OrderService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -25,7 +26,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 @Service
 @RequiredArgsConstructor
-public class OrderServiceImpl {
+public class OrderServiceImpl implements OrderService {
 
     private final OrderRepository orderRepository;
     private final ProductVariantRepository variantRepository;
@@ -79,9 +80,11 @@ public class OrderServiceImpl {
         BigDecimal discount = BigDecimal.ZERO;
         if (request.promotionCode() != null && !request.promotionCode().isBlank()) {
             Promotion promo = promotionRepository.findByCode(request.promotionCode()).orElse(null);
-            if (promo != null && promo.getIsActive() && LocalDateTime.now().isBefore(promo.getEndDate())
+            if (promo != null && Boolean.TRUE.equals(promo.getIsActive())
+                && LocalDateTime.now().isBefore(promo.getEndDate())
                 && LocalDateTime.now().isAfter(promo.getStartDate())
-                && subtotal.compareTo(promo.getMinOrderAmount()) >= 0) {
+                && subtotal.compareTo(promo.getMinOrderAmount() != null ? promo.getMinOrderAmount() : BigDecimal.ZERO) >= 0
+                && (promo.getUsageLimit() == null || promo.getUsedCount() < promo.getUsageLimit())) {
                 if (promo.getDiscountType() == DiscountType.PERCENTAGE) {
                     discount = subtotal.multiply(promo.getDiscountValue()).divide(BigDecimal.valueOf(100));
                     if (promo.getMaxDiscount() != null && discount.compareTo(promo.getMaxDiscount()) > 0) {
@@ -90,7 +93,7 @@ public class OrderServiceImpl {
                 } else {
                     discount = promo.getDiscountValue();
                 }
-                promo.setUsedCount(promo.getUsedCount() + 1);
+                promo.setUsedCount(promo.getUsedCount() != null ? promo.getUsedCount() + 1 : 1);
                 promotionRepository.save(promo);
             }
         }
@@ -315,10 +318,20 @@ public class OrderServiceImpl {
 
     private OrderResponse toResponse(Order order) {
         List<OrderResponse.OrderItemResponse> items = order.getItems() != null
-            ? order.getItems().stream().map(i -> new OrderResponse.OrderItemResponse(
-                i.getId(), i.getProductName(), i.getSize(), i.getColor(),
-                i.getQuantity(), i.getUnitPrice(), i.getTotalPrice()
-            )).toList() : List.of();
+            ? order.getItems().stream().map(i -> {
+                Product p = i.getVariant() != null ? i.getVariant().getProduct() : null;
+                String imageUrl = null;
+                if (p != null && p.getImages() != null && !p.getImages().isEmpty()) {
+                    imageUrl = p.getImages().get(0).getImageUrl();
+                }
+                return new OrderResponse.OrderItemResponse(
+                    i.getId(), i.getProductName(), i.getSize(), i.getColor(),
+                    i.getQuantity(), i.getUnitPrice(), i.getTotalPrice(),
+                    p != null ? p.getId() : null,
+                    p != null ? p.getSlug() : null,
+                    imageUrl
+                );
+            }).toList() : List.of();
 
         OrderResponse.PaymentResponse paymentResp = order.getPayment() != null
             ? new OrderResponse.PaymentResponse(

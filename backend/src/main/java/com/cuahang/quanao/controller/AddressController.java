@@ -4,7 +4,7 @@ import com.cuahang.quanao.dto.response.ApiResponse;
 import com.cuahang.quanao.entity.Address;
 import com.cuahang.quanao.entity.User;
 import com.cuahang.quanao.repository.AddressRepository;
-import com.cuahang.quanao.service.impl.AuthServiceImpl;
+import com.cuahang.quanao.service.AuthService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -20,7 +20,7 @@ import java.util.Map;
 public class AddressController {
 
     private final AddressRepository addressRepository;
-    private final AuthServiceImpl authService;
+    private final AuthService authService;
 
     @GetMapping
     public ResponseEntity<ApiResponse<List<AddressDto>>> getMyAddresses() {

@@ -4,6 +4,7 @@ import com.cuahang.quanao.dto.response.DashboardStats;
 import com.cuahang.quanao.enums.OrderStatus;
 import com.cuahang.quanao.enums.Role;
 import com.cuahang.quanao.repository.*;
+import com.cuahang.quanao.service.DashboardService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -16,7 +17,7 @@ import java.util.List;
 
 @Service
 @RequiredArgsConstructor
-public class DashboardServiceImpl {
+public class DashboardServiceImpl implements DashboardService {
 
     private final OrderRepository orderRepository;
     private final ProductRepository productRepository;

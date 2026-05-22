@@ -2,7 +2,7 @@ package com.cuahang.quanao.controller;
 
 import com.cuahang.quanao.dto.response.ApiResponse;
 import com.cuahang.quanao.dto.response.DashboardStats;
-import com.cuahang.quanao.service.impl.DashboardServiceImpl;
+import com.cuahang.quanao.service.DashboardService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,7 +16,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 @RequiredArgsConstructor
 public class DashboardController {
 
-    private final DashboardServiceImpl dashboardService;
+    private final DashboardService dashboardService;
 
     @GetMapping("/stats")
     public ResponseEntity<ApiResponse<DashboardStats>> getStats() {

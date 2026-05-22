@@ -1,6 +1,6 @@
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import { Layout, Menu } from 'antd';
-import { DashboardOutlined, ShoppingOutlined, OrderedListOutlined, ArrowLeftOutlined, AppstoreOutlined, TeamOutlined, SettingOutlined } from '@ant-design/icons';
+import { DashboardOutlined, ShoppingOutlined, OrderedListOutlined, ArrowLeftOutlined, AppstoreOutlined, TeamOutlined, SettingOutlined, TagOutlined, StarOutlined, ContainerOutlined } from '@ant-design/icons';
 
 const { Sider, Content, Header } = Layout;
 
@@ -13,7 +13,10 @@ export default function AdminLayout() {
     { key: '/admin/products', icon: <ShoppingOutlined />, label: 'Sản phẩm' },
     { key: '/admin/categories', icon: <AppstoreOutlined />, label: 'Danh mục' },
     { key: '/admin/orders', icon: <OrderedListOutlined />, label: 'Đơn hàng' },
-    { key: '/admin/users', icon: <TeamOutlined />, label: 'Người dùng' },
+    { key: '/admin/promotions', icon: <TagOutlined />, label: 'Khuyến mãi' },
+    { key: '/admin/users', icon: <TeamOutlined />, label: 'Ngưởi dùng' },
+    { key: '/admin/reviews', icon: <StarOutlined />, label: 'Đánh giá' },
+    { key: '/admin/inventory', icon: <ContainerOutlined />, label: 'Kho hàng' },
     { key: '/admin/settings', icon: <SettingOutlined />, label: 'Cấu hình' },
   ];
 
@@ -22,8 +25,8 @@ export default function AdminLayout() {
       <Sider width={240} theme="light" style={{ boxShadow: '2px 0 8px rgba(0,0,0,0.06)' }}>
         <div style={{ padding: '20px 24px', borderBottom: '1px solid #f0f0f0' }}>
           <Link to="/" style={{ display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none' }}>
-            <ArrowLeftOutlined style={{ color: '#6C5CE7' }} />
-            <span style={{ fontWeight: 700, fontSize: '1.1rem', background: 'linear-gradient(135deg, #6C5CE7, #A29BFE)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+            <ArrowLeftOutlined style={{ color: '#000000' }} />
+            <span style={{ fontWeight: 700, fontSize: '1.1rem', background: 'linear-gradient(135deg, #000000, #4c4546)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
               Admin Panel
             </span>
           </Link>

@@ -49,14 +49,14 @@ function ImageSelector({ fileList, value, onChange }) {
         return (
           <div key={idx} onClick={() => onChange?.(idx)} style={{
             width: 48, height: 48, borderRadius: 6, overflow: 'hidden', cursor: 'pointer',
-            border: isSelected ? '3px solid #6C5CE7' : '2px solid #e8e8e8',
+            border: isSelected ? '3px solid #000000' : '2px solid #e8e8e8',
             opacity: isSelected ? 1 : 0.6, transition: 'all 0.2s',
             position: 'relative'
           }}>
             <img src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
             {isSelected && (
               <div style={{
-                position: 'absolute', bottom: 0, right: 0, background: '#6C5CE7',
+                position: 'absolute', bottom: 0, right: 0, background: '#000000',
                 borderRadius: '6px 0 0 0', padding: '1px 4px', fontSize: 10, color: '#fff'
               }}>✓</div>
             )}
@@ -94,7 +94,7 @@ function DraggableImageList({ fileList, setFileList }) {
                 onRemove={() => setFileList(prev => prev.filter(f => f.uid !== file.uid))}
               />
               <div style={{
-                position: 'absolute', top: 2, left: 2, background: idx === fileList.length - 1 ? '#e17055' : '#6C5CE7',
+                position: 'absolute', top: 2, left: 2, background: idx === fileList.length - 1 ? '#e17055' : '#000000',
                 borderRadius: 4, padding: '0px 4px', fontSize: 9, color: '#fff', lineHeight: '16px'
               }}>
                 {idx === fileList.length - 1 ? 'Size' : `#${idx + 1}`}
@@ -161,20 +161,20 @@ function RichTextEditor({ value, onChange }) {
         }
         .admin-quill-editor .ql-toolbar button:hover .ql-stroke,
         .admin-quill-editor .ql-toolbar .ql-picker-label:hover .ql-stroke {
-          stroke: #6C5CE7;
+          stroke: #000000;
         }
         .admin-quill-editor .ql-toolbar button:hover .ql-fill,
         .admin-quill-editor .ql-toolbar .ql-picker-label:hover .ql-fill {
-          fill: #6C5CE7;
+          fill: #000000;
         }
         .admin-quill-editor .ql-toolbar button.ql-active .ql-stroke {
-          stroke: #6C5CE7;
+          stroke: #000000;
         }
         .admin-quill-editor .ql-toolbar button.ql-active .ql-fill {
-          fill: #6C5CE7;
+          fill: #000000;
         }
         .admin-quill-editor .ql-snow .ql-picker.ql-expanded .ql-picker-label {
-          border-color: #6C5CE7;
+          border-color: #000000;
         }
       `}</style>
       <div className="admin-quill-editor">
@@ -391,7 +391,7 @@ export default function AdminProducts() {
     {
       title: '', key: 'actions', width: 120, render: (_, r) => (
         <Space>
-          <Button type="text" icon={<EditOutlined />} style={{ color: '#6C5CE7' }} onClick={() => openEditModal(r)} />
+          <Button type="text" icon={<EditOutlined />} style={{ color: '#000000' }} onClick={() => openEditModal(r)} />
           <Button type="text" danger icon={<DeleteOutlined />} onClick={() => handleDelete(r.id)} />
         </Space>
       )

@@ -146,7 +146,7 @@ export default function PaymentWaiting() {
 
         {/* Header */}
         <div style={{ textAlign: 'center', marginBottom: 32 }}>
-          <BankOutlined style={{ fontSize: 48, color: '#6C5CE7', marginBottom: 12 }} />
+          <BankOutlined style={{ fontSize: 48, color: '#000000', marginBottom: 12 }} />
           <h1 style={{ fontSize: '1.6rem', fontWeight: 700, margin: 0 }}>Chờ thanh toán chuyển khoản</h1>
           <p style={{ color: '#636E72', marginTop: 8 }}>
             Vui lòng chuyển khoản theo thông tin bên dưới
@@ -199,7 +199,7 @@ export default function PaymentWaiting() {
                 <span style={{
                   fontWeight: item.highlight ? 700 : 600,
                   fontSize: item.highlight ? '1.05rem' : '0.95rem',
-                  color: item.highlight ? '#6C5CE7' : '#2D3436',
+                  color: item.highlight ? '#000000' : '#2D3436',
                   fontFamily: item.copyable ? 'monospace' : 'inherit'
                 }}>
                   {item.value}
@@ -212,7 +212,7 @@ export default function PaymentWaiting() {
                       item.raw != null ? String(item.raw) : item.value,
                       item.label
                     )}
-                    style={{ color: '#6C5CE7' }}
+                    style={{ color: '#000000' }}
                   />
                 )}
               </div>
@@ -226,7 +226,7 @@ export default function PaymentWaiting() {
           border: '1px solid #FFE082', fontSize: '0.85rem', color: '#F57F17', lineHeight: 1.6
         }}>
           ⚠️ <strong>Lưu ý quan trọng:</strong> Nội dung chuyển khoản <strong>phải đúng</strong> mã đơn hàng{' '}
-          <strong style={{ color: '#6C5CE7' }}>{bankInfo?.content}</strong> để hệ thống tự động xác nhận.
+          <strong style={{ color: '#000000' }}>{bankInfo?.content}</strong> để hệ thống tự động xác nhận.
         </div>
 
         {/* Actions */}

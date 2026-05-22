@@ -1,9 +1,10 @@
-﻿import { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Tag, Spin, Empty, Button, message, Modal, Radio, Input, Space } from 'antd';
-import { DollarOutlined, SwapOutlined, WalletOutlined } from '@ant-design/icons';
+import { Tag, Spin, Empty, Button, message, Modal, Radio, Input, Space, Rate } from 'antd';
+import { DollarOutlined, SwapOutlined, WalletOutlined, StarOutlined } from '@ant-design/icons';
 import { getMyOrders, cancelOrder, changePaymentMethod } from '../../api/orderApi';
-import { formatVND, getStatusColor, getStatusText, getPaymentMethodText } from '../../utils/helpers';
+import { createReview } from '../../api/reviewApi';
+import { formatVND, formatSize, getStatusColor, getStatusText, getPaymentMethodText, getImageUrl } from '../../utils/helpers';
 import { useAuth } from '../../context/AuthContext';
 
 const CANCEL_REASONS = [
@@ -25,6 +26,12 @@ export default function OrderHistory() {
   const [customReason, setCustomReason] = useState('');
   const [cancelling, setCancelling] = useState(false);
   const [changingMethod, setChangingMethod] = useState(null);
+
+  // Review state
+  const [reviewModal, setReviewModal] = useState({ open: false, productId: null, productName: '' });
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
 
   const fetchOrders = () => {
     setLoading(true);
@@ -115,6 +122,27 @@ export default function OrderHistory() {
     });
   };
 
+  // Review handlers
+  const openReviewModal = (productId, productName) => {
+    setReviewRating(5);
+    setReviewComment('');
+    setReviewModal({ open: true, productId, productName });
+  };
+
+  const handleSubmitReview = async () => {
+    if (!reviewComment.trim()) { message.warning('Vui lòng nhập nội dung đánh giá'); return; }
+    setSubmittingReview(true);
+    try {
+      await createReview(reviewModal.productId, { rating: reviewRating, comment: reviewComment.trim() });
+      message.success('Đánh giá đã được gửi, chờ phê duyệt');
+      setReviewModal({ open: false, productId: null, productName: '' });
+    } catch (e) {
+      message.error(e.response?.data?.message || 'Không thể gửi đánh giá');
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
+
   if (loading) return <div style={{ textAlign: 'center', padding: 100 }}><Spin size="large" /></div>;
 
   return (
@@ -139,12 +167,36 @@ export default function OrderHistory() {
               </div>
 
               {order.items?.map(item => (
-                <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid #f5f5f5' }}>
-                  <div>
-                    <span style={{ fontWeight: 500 }}>{item.productName}</span>
-                    <span style={{ color: '#636E72', marginLeft: 8 }}>{item.size} / {item.color} × {item.quantity}</span>
+                <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 0', borderBottom: '1px solid #f5f5f5' }}>
+                  {item.imageUrl && (
+                    <img
+                      src={getImageUrl(item.imageUrl)}
+                      alt=""
+                      style={{ width: 48, height: 48, borderRadius: 8, objectFit: 'cover', cursor: 'pointer' }}
+                      onClick={() => item.productSlug && navigate(`/product/${item.productSlug}`)}
+                    />
+                  )}
+                  <div style={{ flex: 1 }}>
+                    <span
+                      style={{ fontWeight: 500, cursor: item.productSlug ? 'pointer' : 'default' }}
+                      onClick={() => item.productSlug && navigate(`/product/${item.productSlug}`)}
+                    >{item.productName}</span>
+                    <div style={{ color: '#636E72', fontSize: '0.8rem' }}>{formatSize(item.size)} / {item.color} × {item.quantity}</div>
                   </div>
-                  <span style={{ fontWeight: 600 }}>{formatVND(item.totalPrice)}</span>
+                  <div style={{ textAlign: 'right' }}>
+                    <div style={{ fontWeight: 600 }}>{formatVND(item.totalPrice)}</div>
+                    {order.status === 'DELIVERED' && item.productId && (
+                      <Button
+                        type="link"
+                        size="small"
+                        icon={<StarOutlined />}
+                        onClick={() => openReviewModal(item.productId, item.productName)}
+                        style={{ padding: 0, fontSize: '0.8rem', color: '#faad14', fontWeight: 500 }}
+                      >
+                        Đánh giá
+                      </Button>
+                    )}
+                  </div>
                 </div>
               ))}
 
@@ -186,7 +238,7 @@ export default function OrderHistory() {
                   )}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                  <span style={{ fontSize: '1.2rem', fontWeight: 700, color: '#6C5CE7' }}>{formatVND(order.totalAmount)}</span>
+                  <span style={{ fontSize: '1.2rem', fontWeight: 700, color: '#000000' }}>{formatVND(order.totalAmount)}</span>
 
                   {/* PENDING_PAYMENT actions */}
                   {order.status === 'PENDING_PAYMENT' && (
@@ -196,7 +248,7 @@ export default function OrderHistory() {
                         icon={<DollarOutlined />}
                         onClick={() => navigate(`/payment/${order.id}`)}
                         style={{
-                          background: 'linear-gradient(135deg, #6C5CE7, #A29BFE)',
+                          background: 'linear-gradient(135deg, #000000, #4c4546)',
                           border: 'none', borderRadius: 6, fontWeight: 500
                         }}
                       >
@@ -274,6 +326,39 @@ export default function OrderHistory() {
             autoFocus
           />
         )}
+      </Modal>
+
+      {/* Review Modal */}
+      <Modal
+        title={<span><StarOutlined style={{ color: '#faad14', marginRight: 8 }} />Đánh giá: {reviewModal.productName}</span>}
+        open={reviewModal.open}
+        onCancel={() => setReviewModal({ open: false, productId: null, productName: '' })}
+        onOk={handleSubmitReview}
+        okText="Gửi đánh giá"
+        cancelText="Hủy"
+        confirmLoading={submittingReview}
+        width={480}
+      >
+        <div style={{ padding: '16px 0' }}>
+          <div style={{ marginBottom: 16 }}>
+            <div style={{ fontWeight: 600, marginBottom: 8 }}>Đánh giá của bạn</div>
+            <Rate value={reviewRating} onChange={setReviewRating} style={{ fontSize: 28 }} />
+            <span style={{ marginLeft: 12, color: '#636E72' }}>
+              {reviewRating === 5 ? 'Tuyệt vời' : reviewRating === 4 ? 'Tốt' : reviewRating === 3 ? 'Bình thường' : reviewRating === 2 ? 'Không hài lòng' : 'Rất tệ'}
+            </span>
+          </div>
+          <div>
+            <div style={{ fontWeight: 600, marginBottom: 8 }}>Nội dung đánh giá</div>
+            <Input.TextArea
+              rows={4}
+              placeholder="Chia sẻ trải nghiệm của bạn về sản phẩm này..."
+              value={reviewComment}
+              onChange={e => setReviewComment(e.target.value)}
+              maxLength={500}
+              showCount
+            />
+          </div>
+        </div>
       </Modal>
     </div>
   );

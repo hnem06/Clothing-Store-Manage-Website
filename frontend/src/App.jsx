@@ -10,8 +10,12 @@ import CartPage from './pages/Cart/CartPage';
 import Checkout from './pages/Checkout/Checkout';
 import Login from './pages/Login/Login';
 import Register from './pages/Register/Register';
+import ForgotPassword from './pages/ForgotPassword/ForgotPassword';
+import ResetPassword from './pages/ResetPassword/ResetPassword';
 import OrderHistory from './pages/OrderHistory/OrderHistory';
 import PaymentWaiting from './pages/Payment/PaymentWaiting';
+import Profile from './pages/Profile/Profile';
+import Wishlist from './pages/Wishlist/Wishlist';
 import Dashboard from './pages/admin/Dashboard/Dashboard';
 import AdminProducts from './pages/admin/Products/AdminProducts';
 import AdminOrders from './pages/admin/Orders/AdminOrders';
@@ -30,6 +34,9 @@ import { useSettings } from './context/SettingContext';
 import Maintenance from './pages/Maintenance/Maintenance';
 
 import AdminSettings from './pages/admin/Settings/AdminSettings';
+import AdminPromotions from './pages/admin/Promotions/AdminPromotions';
+import AdminReviews from './pages/admin/Reviews/AdminReviews';
+import AdminInventory from './pages/admin/Inventory/AdminInventory';
 
 export default function App() {
   const { user } = useAuth();
@@ -51,6 +58,8 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
       <Route element={<MainLayout />}>
         <Route path="/" element={<Home />} />
         <Route path="/products" element={<Shop />} />
@@ -59,6 +68,8 @@ export default function App() {
         <Route path="/checkout" element={<ProtectedRoute><Checkout /></ProtectedRoute>} />
         <Route path="/orders" element={<ProtectedRoute><OrderHistory /></ProtectedRoute>} />
         <Route path="/payment/:orderId" element={<ProtectedRoute><PaymentWaiting /></ProtectedRoute>} />
+        <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+        <Route path="/wishlist" element={<ProtectedRoute><Wishlist /></ProtectedRoute>} />
       </Route>
       <Route path="/admin" element={<ProtectedRoute adminOnly><AdminLayout /></ProtectedRoute>}>
         <Route index element={<Dashboard />} />
@@ -67,6 +78,9 @@ export default function App() {
         <Route path="orders" element={<AdminOrders />} />
         <Route path="users" element={<AdminUsers />} />
         <Route path="settings" element={<AdminSettings />} />
+        <Route path="promotions" element={<AdminPromotions />} />
+        <Route path="reviews" element={<AdminReviews />} />
+        <Route path="inventory" element={<AdminInventory />} />
       </Route>
     </Routes>
   );

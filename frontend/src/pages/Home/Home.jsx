@@ -74,7 +74,7 @@ export default function Home() {
           <p>Khám phá bộ sưu tập mới nhất với chất liệu cao cấp, thiết kế độc đáo và giá cả hợp lý.</p>
           <Button type="primary" size="large" icon={<RightOutlined />}
             onClick={() => navigate('/products')}
-            style={{ marginTop: 28, height: 50, padding: '0 40px', fontSize: '1rem', borderRadius: 25, background: 'white', color: '#6C5CE7', border: 'none', fontWeight: 600 }}>
+            style={{ marginTop: 28, height: 50, padding: '0 40px', fontSize: '1rem', borderRadius: 25, background: 'white', color: '#000000', border: 'none', fontWeight: 600 }}>
             Mua sắm ngay
           </Button>
         </div>
@@ -161,7 +161,7 @@ export default function Home() {
 
             <div style={{ textAlign: 'center', marginTop: 32 }}>
               <Button size="large" onClick={() => navigate(`/products?category=${cat.id}`)}
-                style={{ borderRadius: 25, height: 44, padding: '0 40px', fontWeight: 600, borderColor: '#6C5CE7', color: '#6C5CE7' }}>
+                style={{ borderRadius: 25, height: 44, padding: '0 40px', fontWeight: 600, borderColor: '#000000', color: '#000000' }}>
                 Xem tất cả {cat.name} <RightOutlined />
               </Button>
             </div>

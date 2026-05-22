@@ -144,7 +144,7 @@ export default function AdminCategories() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
         <h1 style={{ fontSize: '1.5rem', fontWeight: 700 }}>Quản Lý Danh Mục</h1>
         <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}
-          style={{ background: 'linear-gradient(135deg, #6C5CE7, #A29BFE)', border: 'none', borderRadius: 8 }}>
+          style={{ background: 'linear-gradient(135deg, #000000, #4c4546)', border: 'none', borderRadius: 8 }}>
           Thêm danh mục
         </Button>
       </div>

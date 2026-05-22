@@ -1,26 +1,26 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
 
 :root {
-  --primary: #6C5CE7;
-  --primary-dark: #5A4BD1;
-  --primary-light: #A29BFE;
-  --secondary: #00CEC9;
-  --accent: #FD79A8;
-  --dark: #2D3436;
-  --dark-2: #636E72;
-  --light: #F8F9FA;
-  --light-2: #DFE6E9;
+  --primary: #000000;
+  --primary-dark: #1a1c1c;
+  --primary-light: #e3e2e2;
+  --secondary: #F5F5F0;
+  --accent: #000000;
+  --dark: #000000;
+  --dark-2: #4c4546;
+  --light: #F5F5F0;
+  --light-2: #e3e2e2;
   --success: #00B894;
   --warning: #FDCB6E;
-  --danger: #E17055;
-  --gradient-1: linear-gradient(135deg, #6C5CE7 0%, #A29BFE 100%);
-  --gradient-2: linear-gradient(135deg, #00CEC9 0%, #81ECEC 100%);
-  --gradient-3: linear-gradient(135deg, #FD79A8 0%, #FDCB6E 100%);
-  --shadow-sm: 0 2px 8px rgba(0,0,0,0.06);
-  --shadow-md: 0 4px 20px rgba(0,0,0,0.08);
-  --shadow-lg: 0 8px 40px rgba(0,0,0,0.12);
-  --radius: 12px;
-  --radius-lg: 20px;
+  --danger: #ba1a1a;
+  --gradient-1: linear-gradient(135deg, #2f3131 0%, #000000 100%);
+  --gradient-2: linear-gradient(135deg, #f1f0f0 0%, #F5F5F0 100%);
+  --gradient-3: linear-gradient(135deg, #1b1b1b 0%, #000000 100%);
+  --shadow-sm: 0 4px 12px rgba(0,0,0,0.05);
+  --shadow-md: 0 8px 24px rgba(0,0,0,0.08);
+  --shadow-lg: 0 12px 40px rgba(0,0,0,0.12);
+  --radius: 16px;
+  --radius-lg: 24px;
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -244,8 +244,8 @@ body {
 .category-card:hover .category-card-overlay {
   background: linear-gradient(
     to top,
-    rgba(108, 92, 231, 0.75) 0%,
-    rgba(108, 92, 231, 0.2) 50%,
+    rgba(0, 0, 0, 0.85) 0%,
+    rgba(0, 0, 0, 0.4) 50%,
     transparent 100%
   );
 }

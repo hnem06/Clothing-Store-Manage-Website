@@ -4,11 +4,13 @@ import { Button, InputNumber, Empty, Spin, message, Divider } from 'antd';
 import { DeleteOutlined, ShoppingOutlined, CheckCircleOutlined } from '@ant-design/icons';
 import { getCart, updateCartItem, removeCartItem } from '../../api/cartApi';
 import { formatVND, formatSize, getImageUrl } from '../../utils/helpers';
+import { useCart } from '../../context/CartContext';
 
 export default function CartPage() {
   const [cart, setCart] = useState(null);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
+  const { refreshCart } = useCart();
 
   const fetchCart = () => {
     setLoading(true);
@@ -18,12 +20,12 @@ export default function CartPage() {
   useEffect(() => { fetchCart(); }, []);
 
   const handleUpdate = async (id, qty) => {
-    try { const r = await updateCartItem(id, qty); setCart(r.data.data); }
+    try { const r = await updateCartItem(id, qty); setCart(r.data.data); refreshCart(); }
     catch (e) { message.error('Lỗi cập nhật'); }
   };
 
   const handleRemove = async (id) => {
-    try { await removeCartItem(id); fetchCart(); message.success('Đã xóa'); }
+    try { await removeCartItem(id); fetchCart(); refreshCart(); message.success('Đã xóa'); }
     catch (e) { message.error('Lỗi'); }
   };
 
@@ -50,7 +52,7 @@ export default function CartPage() {
                   <div style={{ color: '#636E72', fontSize: '0.85rem' }}>
                     {formatSize(item.size)} / {item.color}d
                   </div>
-                  <div style={{ color: '#6C5CE7', fontWeight: 600, marginTop: 4 }}>{formatVND(item.unitPrice)}</div>
+                  <div style={{ color: '#000000', fontWeight: 600, marginTop: 4 }}>{formatVND(item.unitPrice)}</div>
                 </div>
                 <InputNumber min={1} max={item.stockQuantity} value={item.quantity}
                   onChange={v => handleUpdate(item.id, v)} style={{ width: 80 }} />
@@ -64,7 +66,7 @@ export default function CartPage() {
             <div style={{ background: 'white', borderRadius: 12, padding: 24, marginTop: 20, boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                 <span style={{ fontSize: '1rem' }}>Tổng cộng ({cart.totalItems} sản phẩm)</span>
-                <span style={{ fontSize: '1.5rem', fontWeight: 700, color: '#6C5CE7' }}>{formatVND(cart.totalAmount)}</span>
+                <span style={{ fontSize: '1.5rem', fontWeight: 700, color: '#000000' }}>{formatVND(cart.totalAmount)}</span>
               </div>
               {cart.totalAmount >= 500000 ? (
                 <div style={{ color: '#00B894', marginBottom: 12, fontWeight: 500 }}><CheckCircleOutlined /> Miễn phí giao hàng</div>
@@ -72,7 +74,7 @@ export default function CartPage() {
                 <div style={{ marginBottom: 12 }}>
                   <div style={{ color: '#e17055', fontWeight: 500 }}>Phí giao hàng: 30.000₫</div>
                   <div style={{ color: '#636E72', fontSize: '0.85rem', marginTop: 4 }}>
-                    Mua thêm <span style={{ color: '#6C5CE7', fontWeight: 600 }}>{formatVND(500000 - cart.totalAmount)}</span> để được miễn phí giao hàng!
+                    Mua thêm <span style={{ color: '#000000', fontWeight: 600 }}>{formatVND(500000 - cart.totalAmount)}</span> để được miễn phí giao hàng!
                   </div>
                 </div>
               )}

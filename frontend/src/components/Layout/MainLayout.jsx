@@ -1,7 +1,8 @@
 import { Outlet, Link, useNavigate } from 'react-router-dom';
 import { Badge, Button, Dropdown, Space, Typography } from 'antd';
-import { ShoppingCartOutlined, UserOutlined, LogoutOutlined, HistoryOutlined, DashboardOutlined, WalletOutlined } from '@ant-design/icons';
+import { ShoppingCartOutlined, UserOutlined, LogoutOutlined, HistoryOutlined, DashboardOutlined, WalletOutlined, ProfileOutlined, HeartOutlined } from '@ant-design/icons';
 import { useAuth } from '../../context/AuthContext';
+import { useCart } from '../../context/CartContext';
 import { formatVND } from '../../utils/helpers';
 import { useSettings } from '../../context/SettingContext';
 
@@ -9,12 +10,15 @@ const { Text } = Typography;
 
 export default function MainLayout() {
   const { user, logout, isAdmin, isStaff } = useAuth();
+  const { cartCount } = useCart();
   const { settings } = useSettings();
   const navigate = useNavigate();
 
   const userMenuItems = user ? [
     { key: 'name', label: <Text strong>{user.fullName}</Text>, disabled: true },
     { type: 'divider' },
+    { key: 'profile', label: 'Tài khoản', icon: <ProfileOutlined />, onClick: () => navigate('/profile') },
+    { key: 'wishlist', label: 'Yêu thích', icon: <HeartOutlined />, onClick: () => navigate('/wishlist') },
     { key: 'orders', label: 'Đơn hàng', icon: <HistoryOutlined />, onClick: () => navigate('/orders') },
     ...(isAdmin || isStaff ? [{ key: 'admin', label: 'Quản trị', icon: <DashboardOutlined />, onClick: () => navigate('/admin') }] : []),
     { type: 'divider' },
@@ -26,19 +30,19 @@ export default function MainLayout() {
       <nav className="navbar">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', maxWidth: 1200, margin: '0 auto' }}>
           <Link to="/" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontSize: 28, fontWeight: 800, background: 'linear-gradient(135deg, #6C5CE7, #A29BFE)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+            <span style={{ fontSize: 28, fontWeight: 800, background: 'linear-gradient(135deg, #000000, #4c4546)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
               FASHION
             </span>
           </Link>
           <Space size={24}>
-            <Link to="/products" style={{ color: '#2D3436', textDecoration: 'none', fontWeight: 500, fontSize: '0.95rem' }}>Tất cả sản phẩm</Link>
+            <Link to="/products" style={{ color: '#000000', textDecoration: 'none', fontWeight: 500, fontSize: '0.95rem' }}>Tất cả sản phẩm</Link>
             {user ? (
               <>
                 {/* Balance display */}
                 {user.balance > 0 && (
                   <div style={{
                     display: 'flex', alignItems: 'center', gap: 6,
-                    background: 'linear-gradient(135deg, #00b894, #00cec9)',
+                    background: 'linear-gradient(135deg, #1b1b1b, #000000)',
                     padding: '4px 12px', borderRadius: 20,
                     cursor: 'default', userSelect: 'none'
                   }}>
@@ -49,8 +53,8 @@ export default function MainLayout() {
                   </div>
                 )}
                 <Link to="/cart">
-                  <Badge count={0} size="small">
-                    <ShoppingCartOutlined style={{ fontSize: 22, color: '#2D3436' }} />
+                  <Badge count={cartCount} size="small" overflowCount={99}>
+                    <ShoppingCartOutlined style={{ fontSize: 22, color: '#000000' }} />
                   </Badge>
                 </Link>
                 <Dropdown menu={{ items: userMenuItems }} placement="bottomRight" trigger={['click']}>

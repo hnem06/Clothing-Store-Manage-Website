@@ -4,8 +4,8 @@ import com.cuahang.quanao.dto.request.CartItemRequest;
 import com.cuahang.quanao.dto.response.ApiResponse;
 import com.cuahang.quanao.dto.response.CartResponse;
 import com.cuahang.quanao.entity.User;
-import com.cuahang.quanao.service.impl.AuthServiceImpl;
-import com.cuahang.quanao.service.impl.CartServiceImpl;
+import com.cuahang.quanao.service.AuthService;
+import com.cuahang.quanao.service.CartService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -20,8 +20,8 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class CartController {
 
-    private final CartServiceImpl cartService;
-    private final AuthServiceImpl authService;
+    private final CartService cartService;
+    private final AuthService authService;
 
     @GetMapping
     public ResponseEntity<ApiResponse<CartResponse>> getCart() {

@@ -2,7 +2,7 @@ package com.cuahang.quanao.controller;
 
 import com.cuahang.quanao.dto.response.ApiResponse;
 import com.cuahang.quanao.dto.response.CategoryResponse;
-import com.cuahang.quanao.service.impl.CategoryServiceImpl;
+import com.cuahang.quanao.service.CategoryService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -23,7 +23,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class CategoryController {
 
-    private final CategoryServiceImpl categoryService;
+    private final CategoryService categoryService;
 
     @Value("${app.upload.dir:./uploads}")
     private String uploadDir;

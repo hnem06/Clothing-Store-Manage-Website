@@ -46,7 +46,7 @@ export default function Register() {
           </Button>
         </Form>
         <div style={{ textAlign: 'center', marginTop: 24, color: '#636E72' }}>
-          Đã có tài khoản? <Link to="/login" style={{ color: '#6C5CE7', fontWeight: 600 }}>Đăng nhập</Link>
+          Đã có tài khoản? <Link to="/login" style={{ color: '#000000', fontWeight: 600 }}>Đăng nhập</Link>
         </div>
       </div>
     </div>

@@ -1,17 +1,20 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, message, Spin, Radio, Input, Divider, Result, Form, Modal, Tag, Select } from 'antd';
+import { Button, message, Spin, Radio, Input, Divider, Result, Form, Modal, Tag, Select, Space } from 'antd';
 import { PlusOutlined, EnvironmentOutlined } from '@ant-design/icons';
 import { getCart } from '../../api/cartApi';
 import { placeOrder } from '../../api/orderApi';
 import { getMyAddresses, createAddress } from '../../api/addressApi';
+import { validatePromotion } from '../../api/promotionApi';
 import { formatVND, formatSize, getImageUrl } from '../../utils/helpers';
 import { useAuth } from '../../context/AuthContext';
+import { useCart } from '../../context/CartContext';
 
 const PROVINCE_API = 'https://provinces.open-api.vn/api/v2';
 
 export default function Checkout() {
   const { user, refreshUser } = useAuth();
+  const { refreshCart } = useCart();
   const navigate = useNavigate();
   const [cart, setCart] = useState(null);
   const [addresses, setAddresses] = useState([]);
@@ -20,6 +23,10 @@ export default function Checkout() {
   const [selectedAddressId, setSelectedAddressId] = useState(null);
   const [paymentMethod, setPaymentMethod] = useState('COD');
   const [note, setNote] = useState('');
+  const [promoCode, setPromoCode] = useState('');
+  const [promoLoading, setPromoLoading] = useState(false);
+  const [promoResult, setPromoResult] = useState(null);
+  const [discountAmount, setDiscountAmount] = useState(0);
   const [success, setSuccess] = useState(null);
   const [addModal, setAddModal] = useState(false);
   const [addingAddr, setAddingAddr] = useState(false);
@@ -113,14 +120,39 @@ export default function Checkout() {
   };
 
   const shippingFee = cart?.totalAmount >= 500000 ? 0 : 30000;
-  const total = (cart?.totalAmount || 0) + shippingFee;
+  const subtotal = cart?.totalAmount || 0;
+  const discount = promoResult?.valid ? (promoResult?.discountAmount || 0) : 0;
+  const total = subtotal + shippingFee - discount;
+
+  const handleValidatePromo = async () => {
+    if (!promoCode.trim()) return;
+    setPromoLoading(true);
+    try {
+      const res = await validatePromotion(promoCode, subtotal);
+      const data = res.data.data;
+      setPromoResult(data);
+      if (data.valid) {
+        setDiscountAmount(data.discountAmount);
+        message.success(`Áp dụng mã ${data.code} thành công! Giảm ${formatVND(data.discountAmount)}`);
+      } else {
+        setDiscountAmount(0);
+        message.error(data.message);
+      }
+    } catch (e) {
+      message.error('Không thể kiểm tra mã khuyến mãi');
+      setPromoResult(null);
+      setDiscountAmount(0);
+    } finally {
+      setPromoLoading(false);
+    }
+  };
 
   const handlePlaceOrder = async () => {
     if (!selectedAddressId) { message.warning('Vui lòng chọn địa chỉ giao hàng'); return; }
     setPlacing(true);
     try {
       const items = cart.items.map(i => ({ variantId: i.variantId, quantity: i.quantity }));
-      const res = await placeOrder({ addressId: selectedAddressId, note, paymentMethod, items });
+      const res = await placeOrder({ addressId: selectedAddressId, note, promotionCode: promoCode.trim() || undefined, paymentMethod, items });
       const orderData = res.data.data;
       if (paymentMethod === 'BALANCE') {
         refreshUser();
@@ -131,6 +163,7 @@ export default function Checkout() {
       } else {
         setSuccess(orderData);
       }
+      refreshCart();
     } catch (e) {
       message.error(e.response?.data?.message || 'Lỗi đặt hàng');
     } finally {
@@ -187,7 +220,7 @@ export default function Checkout() {
                 <Radio key={addr.id} value={addr.id}
                   style={{
                     padding: '12px 16px',
-                    border: `2px solid ${selectedAddressId === addr.id ? '#6C5CE7' : '#f0f0f0'}`,
+                    border: `2px solid ${selectedAddressId === addr.id ? '#000000' : '#f0f0f0'}`,
                     borderRadius: 10, transition: 'border-color 0.2s', width: '100%', marginRight: 0
                   }}>
                   <div style={{ display: 'inline-block', verticalAlign: 'middle', marginLeft: 8 }}>
@@ -246,6 +279,28 @@ export default function Checkout() {
             value={note} onChange={e => setNote(e.target.value)} />
         </div>
 
+        {/* MÃ KHUYẾN MÃI */}
+        <div style={{ background: 'white', borderRadius: 12, padding: 24, marginBottom: 16, boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>
+          <h3 style={{ marginBottom: 12 }}>Mã khuyến mãi</h3>
+          <Space.Compact style={{ width: '100%' }}>
+            <Input
+              placeholder="Nhập mã khuyến mãi..."
+              value={promoCode}
+              onChange={e => { setPromoCode(e.target.value); setPromoResult(null); setDiscountAmount(0); }}
+              onPressEnter={handleValidatePromo}
+              style={{ textTransform: 'uppercase' }}
+            />
+            <Button type="primary" loading={promoLoading} onClick={handleValidatePromo}>
+              Áp dụng
+            </Button>
+          </Space.Compact>
+          {promoResult?.valid && (
+            <div style={{ marginTop: 8, color: '#00B894', fontSize: '0.85rem' }}>
+              ✓ {promoResult.name} — Giảm {formatVND(promoResult.discountAmount)}
+            </div>
+          )}
+        </div>
+
         {/* TỔNG TIỀN */}
         <div style={{ background: 'white', borderRadius: 12, padding: 24, boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
@@ -255,16 +310,22 @@ export default function Checkout() {
             <span>Phí vận chuyển {shippingFee === 0 && <span style={{fontSize: '0.8rem', color: '#636E72'}}>(Đơn {'>='} 500k)</span>}</span>
             <span>{shippingFee === 0 ? <span style={{ color: '#00B894', fontWeight: 600 }}>Miễn phí</span> : formatVND(shippingFee)}</span>
           </div>
+          {discount > 0 && (
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
+              <span>Giảm giá</span>
+              <span style={{ color: '#e17055', fontWeight: 600 }}>-{formatVND(discount)}</span>
+            </div>
+          )}
           <Divider style={{ margin: '12px 0' }} />
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontSize: '1.1rem', fontWeight: 600 }}>Tổng thanh toán</span>
-            <span style={{ fontSize: '1.5rem', fontWeight: 700, color: '#6C5CE7' }}>{formatVND(total)}</span>
+            <span style={{ fontSize: '1.5rem', fontWeight: 700, color: '#000000' }}>{formatVND(total)}</span>
           </div>
           <Button type="primary" size="large" block loading={placing} onClick={handlePlaceOrder}
             disabled={!selectedAddressId}
             style={{
               marginTop: 20, height: 50, borderRadius: 12, fontWeight: 600, fontSize: '1rem',
-              background: selectedAddressId ? 'linear-gradient(135deg, #6C5CE7, #A29BFE)' : undefined,
+              background: selectedAddressId ? 'linear-gradient(135deg, #000000, #4c4546)' : undefined,
               border: 'none'
             }}>
             {selectedAddressId ? 'Đặt hàng' : 'Vui lòng chọn địa chỉ để tiếp tục'}

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Table, Tag, Select, Button, message, Modal } from 'antd';
 import { getAllOrders, updateOrderStatus } from '../../../api/orderApi';
-import { formatVND, getStatusColor, getStatusText } from '../../../utils/helpers';
+import { formatVND, getStatusColor, getStatusText, getImageUrl } from '../../../utils/helpers';
 
 const statusFlow = ['PENDING_PAYMENT', 'PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPING', 'DELIVERED'];
 
@@ -37,7 +37,7 @@ export default function AdminOrders() {
   const columns = [
     { title: 'Mã ĐH', dataIndex: 'orderCode', render: v => <span style={{ fontWeight: 600 }}>{v}</span> },
     { title: 'Khách hàng', key: 'customer', render: (_, r) => <div><div style={{ fontWeight: 500 }}>{r.customerName}</div><div style={{ fontSize: '0.8rem', color: '#636E72' }}>{r.customerEmail}</div></div> },
-    { title: 'Tổng tiền', dataIndex: 'totalAmount', render: v => <span style={{ fontWeight: 600, color: '#6C5CE7' }}>{formatVND(v)}</span> },
+    { title: 'Tổng tiền', dataIndex: 'totalAmount', render: v => <span style={{ fontWeight: 600, color: '#000000' }}>{formatVND(v)}</span> },
     { title: 'Trạng thái', dataIndex: 'status', render: v => <Tag color={getStatusColor(v)}>{getStatusText(v)}</Tag> },
     {
       title: 'Thanh toán', key: 'payment', render: (_, r) => (
@@ -85,12 +85,21 @@ export default function AdminOrders() {
               )}
               <table style={{ width: '100%', fontSize: '0.85rem' }}>
                 <thead><tr style={{ borderBottom: '1px solid #f0f0f0' }}>
+                  <th style={{ textAlign: 'left', padding: 4, width: 60 }}></th>
                   <th style={{ textAlign: 'left', padding: 4 }}>Sản phẩm</th>
                   <th>Size/Màu</th><th>SL</th><th style={{ textAlign: 'right' }}>Thành tiền</th>
                 </tr></thead>
                 <tbody>
                   {record.items?.map(item => (
                     <tr key={item.id} style={{ borderBottom: '1px solid #f5f5f5' }}>
+                      <td style={{ padding: 4 }}>
+                        {item.imageUrl ? (
+                          <img src={getImageUrl(item.imageUrl)} alt={item.productName}
+                            style={{ width: 48, height: 48, objectFit: 'cover', borderRadius: 8, border: '1px solid #f0f0f0' }} />
+                        ) : (
+                          <div style={{ width: 48, height: 48, borderRadius: 8, background: '#f5f5f5', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ccc', fontSize: 18 }}>📷</div>
+                        )}
+                      </td>
                       <td style={{ padding: 4 }}>{item.productName}</td>
                       <td style={{ textAlign: 'center' }}>{item.size}/{item.color}</td>
                       <td style={{ textAlign: 'center' }}>{item.quantity}</td>

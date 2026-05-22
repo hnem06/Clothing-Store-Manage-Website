@@ -34,13 +34,16 @@ export default function Login() {
           <Form.Item name="password" rules={[{ required: true, message: 'Nhập mật khẩu' }]}>
             <Input.Password prefix={<LockOutlined />} placeholder="Mật khẩu" style={{ borderRadius: 10, height: 48 }} />
           </Form.Item>
+          <div style={{ textAlign: 'right', marginBottom: 8 }}>
+            <Link to="/forgot-password" style={{ color: '#000000', fontSize: '0.9rem' }}>Quên mật khẩu?</Link>
+          </div>
           <Button type="primary" htmlType="submit" block loading={loading}
             style={{ height: 50, borderRadius: 12, fontWeight: 600, fontSize: '1rem', marginTop: 8 }}>
             Đăng nhập
           </Button>
         </Form>
         <div style={{ textAlign: 'center', marginTop: 24, color: '#636E72' }}>
-          Chưa có tài khoản? <Link to="/register" style={{ color: '#6C5CE7', fontWeight: 600 }}>Đăng ký ngay</Link>
+          Chưa có tài khoản? <Link to="/register" style={{ color: '#000000', fontWeight: 600 }}>Đăng ký ngay</Link>
         </div>
         <div style={{ marginTop: 20, padding: 16, background: '#f8f9fa', borderRadius: 10, fontSize: '0.8rem', color: '#636E72' }}>
           <strong>Demo accounts:</strong><br/>

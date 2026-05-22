@@ -7,8 +7,8 @@ import com.cuahang.quanao.dto.response.PagedResponse;
 import com.cuahang.quanao.entity.User;
 import com.cuahang.quanao.enums.OrderStatus;
 import com.cuahang.quanao.enums.PaymentMethod;
-import com.cuahang.quanao.service.impl.AuthServiceImpl;
-import com.cuahang.quanao.service.impl.OrderServiceImpl;
+import com.cuahang.quanao.service.AuthService;
+import com.cuahang.quanao.service.OrderService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -24,8 +24,8 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class OrderController {
 
-    private final OrderServiceImpl orderService;
-    private final AuthServiceImpl authService;
+    private final OrderService orderService;
+    private final AuthService authService;
 
     @PostMapping
     public ResponseEntity<ApiResponse<OrderResponse>> placeOrder(@Valid @RequestBody OrderRequest request) {

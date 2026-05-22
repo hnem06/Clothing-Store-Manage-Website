@@ -16,7 +16,7 @@ export default function Dashboard() {
   if (loading) return <div style={{ textAlign: 'center', padding: 100 }}><Spin size="large" /></div>;
 
   const statCards = [
-    { title: "Doanh thu hôm nay", value: formatVND(stats?.todayRevenue), icon: <DollarOutlined />, color: '#6C5CE7', bg: 'linear-gradient(135deg, #6C5CE7, #A29BFE)' },
+    { title: "Doanh thu hôm nay", value: formatVND(stats?.todayRevenue), icon: <DollarOutlined />, color: '#000000', bg: 'linear-gradient(135deg, #000000, #4c4546)' },
     { title: "Doanh thu tháng", value: formatVND(stats?.monthRevenue), icon: <RiseOutlined />, color: '#00CEC9', bg: 'linear-gradient(135deg, #00CEC9, #81ECEC)' },
     { title: "Tổng đơn hàng", value: stats?.totalOrders, icon: <ShoppingOutlined />, color: '#FD79A8', bg: 'linear-gradient(135deg, #FD79A8, #FDCB6E)' },
     { title: "Đơn chờ xử lý", value: stats?.pendingOrders, icon: <ClockCircleOutlined />, color: '#FDCB6E', bg: 'linear-gradient(135deg, #FDCB6E, #F8EFBA)' },
@@ -48,15 +48,15 @@ export default function Dashboard() {
               <AreaChart data={stats?.revenueChart || []}>
                 <defs>
                   <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#6C5CE7" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#6C5CE7" stopOpacity={0} />
+                    <stop offset="5%" stopColor="#000000" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="#000000" stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
                 <XAxis dataKey="date" tick={{ fontSize: 12 }} />
                 <YAxis tick={{ fontSize: 12 }} tickFormatter={v => `${(v / 1000000).toFixed(1)}M`} />
                 <Tooltip formatter={(value) => formatVND(value)} />
-                <Area type="monotone" dataKey="revenue" stroke="#6C5CE7" fill="url(#colorRevenue)" strokeWidth={2} />
+                <Area type="monotone" dataKey="revenue" stroke="#000000" fill="url(#colorRevenue)" strokeWidth={2} />
               </AreaChart>
             </ResponsiveContainer>
           </Card>

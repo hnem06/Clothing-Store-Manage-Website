@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Báo cáo Thiết kế Backend - Clothing Store Management</title>
+  <style>
+    :root { --primary:#2563eb; --secondary:#475569; --bg:#f8fafc; --card:#fff; --border:#e2e8f0; }
+    * { box-sizing:border-box; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin:0; padding:24px; background:var(--bg); color:#1e293b; line-height:1.6; }
+    h1 { font-size:28px; margin-bottom:8px; }
+    h2 { font-size:22px; margin-top:32px; margin-bottom:12px; color:var(--primary); border-bottom:2px solid var(--border); padding-bottom:6px; }
+    h3 { font-size:18px; margin-top:24px; margin-bottom:8px; color:var(--secondary); }
+    .subtitle { color:var(--secondary); margin-bottom:24px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:20px; margin-bottom:20px; }
+    ul { padding-left:20px; }
+    li { margin-bottom:6px; }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; background:#f1f5f9; padding:2px 6px; border-radius:4px; font-size:0.95em; }
+    pre { padding:12px; overflow:auto; border:1px solid var(--border); }
+    table { width:100%; border-collapse:collapse; margin-top:10px; }
+    th, td { border:1px solid var(--border); padding:10px; text-align:left; }
+    th { background:#f1f5f9; }
+    .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:600; }
+    .badge-blue { background:#dbeafe; color:#1e40af; }
+    .badge-green { background:#dcfce7; color:#166534; }
+    .badge-orange { background:#ffedd5; color:#9a3412; }
+    .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+    @media (max-width:900px){ .grid-2 { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+
+<h1>Báo cáo Thiết kế Backend</h1>
+<p class="subtitle">Dự án: Clothing Store Management System | Spring Boot 3.2.5 | Java 17</p>
+
+<div class="card">
+  <h2>1. Tổng quan công nghệ &amp; lý do lựa chọn</h2>
+  <table>
+    <tr><th>Công nghệ</th><th>Vai trò</th><th>Lý do chọn</th></tr>
+    <tr>
+      <td><span class="badge badge-blue">Spring Boot 3.2.5</span></td>
+      <td>Framework chính, IoC container, auto-configuration</td>
+      <td>Chuẩn công nghiệp Java, hỗ trợ native image, tiết kiệm boilerplate, tích hợp sẵn Tomcat.</td>
+    </tr>
+    <tr>
+      <td><span class="badge badge-blue">Java 17</span></td>
+      <td>Ngôn ngữ &amp; runtime</td>
+      <td>LTS, record classes (dùng cho DTO), pattern matching, sealed classes nếu cần mở rộng.</td>
+    </tr>
+    <tr>
+      <td><span class="badge badge-blue">Spring Data JPA</span></td>
+      <td>ORM / truy cập CSDL</td>
+      <td>Giảm 80% code SQL thủ công; dễ chuyển đổi giữa MySQL và H2 khi dev/test.</td>
+    </tr>
+    <tr>
+      <td><span class="badge badge-blue">MySQL</span></td>
+      <td>CSDL quan hệ chính</td>
+      <td>Phổ biến, hỗ trợ tốt transaction, phù hợp dữ liệu có cấu trúc (đơn hàng, kho, tài chính).</td>
+    </tr>
+    <tr>
+      <td><span class="badge badge-blue">Spring Security</span></td>
+      <td>Bảo mật &amp; phân quyền</td>
+      <td>Tích hợp sẵn filter chain, hỗ trợ JWT, method security, dễ cấu hình role-based.</td>
+    </tr>
+    <tr>
+      <td><span class="badge badge-blue">JJWT 0.12.5</span></td>
+      <td>Tạo &amp; xác thực JWT</td>
+      <td>API mới (parser().verifyWith) tương thích Spring Boot 3, hỗ trợ SecretKey an toàn hơn chuỗi thuần.</td>
+    </tr>
+    <tr>
+      <td><span class="badge badge-blue">Lombok</span></td>
+      <td>Giảm boilerplate</td>
+      <td>@Builder, @Getter, @Setter giúp entity/DTO gọn gàng, giảm lỗi copy-paste constructor.</td>
+    </tr>
+    <tr>
+      <td><span class="badge badge-blue">Springdoc OpenAPI</span></td>
+      <td>Tài liệu hóa API</td>
+      <td>Tự động sinh Swagger UI từ annotation, hỗ trợ test trực tiếp trên trình duyệt.</td>
+    </tr>
+    <tr>
+      <td><span class="badge badge-blue">spring-dotenv</span></td>
+      <td>Đọc biến môi trường từ .env</td>
+      <td>Dev team không cần export biến shell; file .env.example giúp onboarding nhanh.</td>
+    </tr>
+  </table>
+</div>
+
+<div class="card">
+  <h2>2. Cấu trúc thư mục &amp; kiến trúc phân lớp</h2>
+  <pre>backend/
+├── pom.xml                          # Maven dependencies
+├── src/main/
+│   ├── resources/
+│   │   └── application.yml          # Cấu hình tập trung (DB, JWT, upload, CORS, web2m)
+│   └── java/com/cuahang/quanao/
+│       ├── QuanAoApplication.java   # Entry point @SpringBootApplication
+│       ├── config/                  # Cấu hình Spring (Security, CORS, WebMvc, OpenAPI, DataInitializer)
+│       ├── controller/              # REST API endpoints (nhận request, trả response)
+│       ├── service/                 # Interface định nghĩa hợp đồng nghiệp vụ
+│       ├── service/impl/            # Triển khai nghiệp vụ (transaction, tính toán, kiểm tra quyền)
+│       ├── repository/              # Spring Data JPA Repositories (truy vấn CSDL)
+│       ├── entity/                  # JPA Entities (ánh xạ bảng DB)
+│       ├── dto/request/             # DTO nhận từ client (đã validate)
+│       ├── dto/response/            # DTO trả về client (ẩn password, map quan hệ)
+│       ├── exception/               # Custom exceptions + GlobalExceptionHandler
+│       ├── security/                # JWT filter, token provider, UserDetailsService
+│       └── enums/                   # Tập hợp hằng số nghiệp vụ (Role, OrderStatus, PaymentMethod...)
+└── uploads/                         # Thư mục lưu ảnh upload (serve qua /uploads/**)</pre>
+
+  <h3>Tại sao chia theo layer?</h3>
+  <ul>
+    <li><strong>Controller</strong> chỉ xử lý HTTP (mapping, validation, gọi service). Không chứa logic nghiệp vụ → dễ viết test đơn vị bằng MockMvc.</li>
+    <li><strong>Service</strong> chứa toàn bộ business rules (tính giá, kiểm tra tồn kho, áp dụng khuyến mãi). Tách interface và impl để dễ mock khi test controller.</li>
+    <li><strong>Repository</strong> chỉ truy vấn CSDL. Spring Data JPA tự sinh query từ tên method, giảm code SQL thủ công.</li>
+    <li><strong>Entity</strong> là POJO có annotation JPA, đại diện trực tiếp bảng DB. Không dùng entity để trả ra ngoài → tránh lộ quan hệ lazy load hoặc trường nhạy cảm.</li>
+    <li><strong>DTO</strong> ngăn cách giữa internal model và public API contract. Nếu thay đổi DB schema, API vẫn ổn định.</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h2>3. Cơ sở dữ liệu &amp; ORM (JPA/Hibernate)</h2>
+  <h3>Cấu hình <code>application.yml</code></h3>
+  <ul>
+    <li><code>ddl-auto: update</code>: Hibernate tự động tạo/cập nhật schema khi entity thay đổi. <strong>Lý do:</strong> Tăng tốc độ phát triển MVP; khi production ổn định nên chuyển sang <code>validate</code> + Flyway.</li>
+    <li><code>show-sql: false</code>: Tránh log nhiễu; chỉ bật khi debug.</li>
+    <li><code>jackson.serialization.indent-output: true</code>: JSON trả về format đẹp, dễ đọc khi dev.</li>
+  </ul>
+
+  <h3>Các thực thể chính (Entity)</h3>
+  <table>
+    <tr><th>Entity</th><th>Mục đích</th><th>Quan hệ nổi bật</th></tr>
+    <tr><td>User</td><td>Tài khoản (Admin, Staff, Customer)</td><td>1-N Address, Order; balance (số dư ví)</td></tr>
+    <tr><td>Category</td><td>Danh mục sản phẩm (hỗ trợ cây cha-con)</td><td>Self-referencing @ManyToOne/@OneToMany</td></tr>
+    <tr><td>Product</td><td>Sản phẩm</td><td>1-N ProductVariant, ProductImage, Review; N-1 Category</td></tr>
+    <tr><td>ProductVariant</td><td>Biến thể (size, color, điều chỉnh giá, tồn kho)</td><td>N-1 Product; stockQuantity</td></tr>
+    <tr><td>Order</td><td>Đơn hàng</td><td>N-1 User; 1-N OrderItem; 1-1 Payment</td></tr>
+    <tr><td>OrderItem</td><td>Dòng sản phẩm trong đơn</td><td>N-1 Order, ProductVariant</td></tr>
+    <tr><td>Payment</td><td>Thông tin thanh toán</td><td>1-1 Order; method (COD/BANK_TRANSFER/BALANCE)</td></tr>
+    <tr><td>Promotion</td><td>Mã khuyến mãi</td><td>N-N Product (áp dụng theo sản phẩm)</td></tr>
+    <tr><td>CartItem</td><td>Giỏ hàng</td><td>N-1 User, ProductVariant</td></tr>
+    <tr><td>Review</td><td>Đánh giá sản phẩm</td><td>N-1 Product, User</td></tr>
+    <tr><td>InventoryLog</td><td>Lịch sử nhập/xuất kho</td><td>Ghi nhận thay đổi tồn kho có trách nhiệm</td></tr>
+    <tr><td>StoreSetting</td><td>Cấu hình cửa hàng</td><td>Key-value linh hoạt</td></tr>
+    <tr><td>PasswordResetToken</td><td>Token đặt lại mật khẩu</td><td>N-1 User; expiryDate + used flag</td></tr>
+  </table>
+
+  <h3>Nguyên tắc thiết kế DB</h3>
+  <ul>
+    <li><strong>Phân tách Product - ProductVariant:</strong> Mỗi sản phẩm có nhiều biến thể (size/color). Tách riêng giúp quản lý tồn kho độc lập từng biến thể và điều chỉnh giá riêng (priceAdjustment).</li>
+    <li><strong>Order - OrderItem - Payment:</strong> Tách bảng Payment ra khỏi Order để hỗ trợ nhiều phương thức thanh toán và dễ đối soát giao dịch sau này.</li>
+    <li><strong>Category self-referencing:</strong> Hỗ trợ danh mục đa cấp (ví dụ: Nam > Áo > Áo thun) mà không cần thêm bảng phụ.</li>
+    <li><strong>BigDecimal cho tiền tệ:</strong> Tránh lỗi làm tròn của float/double trong tính toán tài chính.</li>
+    <li><strong>Enum lưu dạng STRING:</strong> <code>@Enumerated(EnumType.STRING)</code> giúp đọc DB dễ hiểu hơn số nguyên, đỡ rủi ro khi thêm giá trị enum giữa chừng.</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h2>4. Bảo mật &amp; Xác thực (Spring Security + JWT)</h2>
+
+  <h3>4.1. Stateless JWT</h3>
+  <ul>
+    <li>Không dùng session server-side (<code>SessionCreationPolicy.STATELESS</code>). <strong>Lý do:</strong> Dễ scale horizontally (nhiều instance backend không cần share session); phù hợp SPA (React/Vite).</li>
+    <li>Token chứa email (subject), issuedAt, expiration. Không chứa password hay thông tin nhạy cảm.</li>
+    <li>Secret key lấy từ <code>app.jwt.secret</code> (Base64), có giá trị mặc định dài để dev chạy ngay, nhưng production bắt buộc override qua biến môi trường.</li>
+  </ul>
+
+  <h3>4.2. Filter chain</h3>
+  <pre>Request → CorsFilter → JwtAuthenticationFilter → UsernamePasswordAuthenticationFilter → Controller</pre>
+  <ul>
+    <li><strong>JwtAuthenticationFilter</strong> (OncePerRequestFilter): Trích xuất Bearer token từ header Authorization, validate bằng JJWT, load UserDetails từ DB, set Authentication vào SecurityContextHolder.</li>
+    <li><strong>CustomUserDetailsService:</strong> Load user theo email, trả về <code>org.springframework.security.core.userdetails.User</code> với authority <code>ROLE_&lt;Role&gt;</code>.</li>
+  </ul>
+
+  <h3>4.3. Phân quyền theo URL &amp; Method</h3>
+  <table>
+    <tr><th>Vai trò</th><th>Quyền truy cập</th></tr>
+    <tr><td>Public</td><td>GET /api/products/**, GET /api/categories/**, GET /api/reviews/**, /api/auth/**, /api/webhook/**</td></tr>
+    <tr><td>CUSTOMER</td><td>Giỏ hàng, đặt hàng, địa chỉ, wishlist, đánh giá (sau khi đăng nhập)</td></tr>
+    <tr><td>STAFF</td><td>POST/PUT/DELETE sản phẩm, danh mục, quản lý kho, upload ảnh</td></tr>
+    <tr><td>ADMIN</td><td>Toàn quyền: dashboard, quản lý user, cấu hình hệ thống</td></tr>
+  </table>
+  <p><strong>Lý do phân 3 role:</strong> Nguyên tắc least privilege. Staff không thể xóa user hay thay đổi cấu hình ngân hàng; Admin không cần thao tác đơn hàng chi tiết hàng ngày.</p>
+
+  <h3>4.4. Mã hóa mật khẩu</h3>
+  <p>Dùng <code>BCryptPasswordEncoder</code> (salt tự động, cost mặc định 10). Không bao giờ lưu password plaintext. Token reset password là UUID ngẫu nhiên, có hạn 1 giờ và flag <code>used</code> chống replay.</p>
+</div>
+
+<div class="card">
+  <h2>5. Luồng nghiệp vụ cốt lõi</h2>
+
+  <h3>5.1. Đặt hàng (OrderServiceImpl.placeOrder)</h3>
+  <ol>
+    <li><strong>Kiểm tra địa chỉ:</strong> Lấy Address từ DB theo ID người dùng chọn.</li>
+    <li><strong>Kiểm tra tồn kho:</strong> Với mỗi item, kiểm tra <code>variant.stockQuantity >= requested quantity</code>. Nếu thiếu → throw <code>InsufficientStockException</code> ngay lập tức, tránh đặt hàng ảo.</li>
+    <li><strong>Tính giá:</strong> Ưu tiên <code>salePrice</code>, nếu null thì <code>basePrice</code>, cộng <code>priceAdjustment</code> của biến thể. Nhân với số lượng = itemTotal.</li>
+    <li><strong>Áp dụng khuyến mãi:</strong> Kiểm tra code tồn tại, active, trong thời hạn, đạt minOrderAmount, chưa hết usageLimit. Tính discount theo PERCENTAGE (có maxDiscount) hoặc FIXED. Tăng usedCount.</li>
+    <li><strong>Tính phí ship:</strong> subtotal &gt;= 500.000đ → free ship, ngược lại 30.000đ.</li>
+    <li><strong>Tạo mã đơn:</strong> <code>DH + yyyyMMddHHmmss + UUID(4 ký tự)</code> → đảm bảo unique và có thứ tự thời gian.</li>
+    <li><strong>Thanh toán:</strong>
+      <ul>
+        <li>COD / BALANCE → status PENDING.</li>
+        <li>BANK_TRANSFER → status PENDING_PAYMENT (chờ webhook xác nhận).</li>
+        <li>Nếu BALANCE: kiểm tra số dư, trừ tiền, lưu Payment status COMPLETED ngay.</li>
+      </ul>
+    </li>
+    <li><strong>Trừ kho:</strong> Giảm stockQuantity từng biến thể ngay khi đặt (pessimistic-like bằng cách update entity trong transaction).</li>
+    <li><strong>Xóa giỏ hàng:</strong> <code>cartItemRepository.deleteByUserId</code> sau khi đặt thành công.</li>
+    <li><strong>Trả về OrderResponse:</strong> Map entity sang DTO, ẩn internal ID nếu cần.</li>
+  </ol>
+  <p><strong>Tại sao dùng @Transactional?</strong> Nếu bất kỳ bước nào lỗi (ví dụ hết kho sau khi đã trừ tiền BALANCE), toàn bộ transaction rollback, đảm bảo consistency giữa Order, Payment, Inventory, User.balance.</p>
+
+  <h3>5.2. Hủy đơn &amp; Hoàn tiền</h3>
+  <ul>
+    <li>Chỉ cho phép hủy khi status là PENDING hoặc PENDING_PAYMENT.</li>
+    <li>Nếu payment đã COMPLETED (BALANCE hoặc webhook bank): hoàn tiền vào <code>user.balance</code>, cập nhật Payment → REFUNDED.</li>
+    <li>Hoàn trả tồn kho: cộng lại quantity vào ProductVariant.</li>
+  </ul>
+
+  <h3>5.3. Thanh toán ngân hàng (VietQR / Web2m)</h3>
+  <ul>
+    <li>Backend lưu cấu hình ngân hàng (BIN, accountNumber, accountName) trong <code>application.yml</code> (prefix <code>web2m</code>).</li>
+    <li>Khi khách chọn BANK_TRANSFER, <code>getBankInfo</code> sinh QR URL từ <code>img.vietqr.io</code> với nội dung chuyển khoản = <code>orderCode</code>.</li>
+    <li>Webhook <code>/api/webhook/**</code> nhận callback từ Web2m (hoặc ngân hàng) để cập nhật trạng thái thanh toán. Endpoint này public (permitAll) vì được gọi server-to-server.</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h2>6. Xử lý ngoại lệ &amp; Response chuẩn</h2>
+
+  <h3>6.1. ApiResponse&lt;T&gt; (record)</h3>
+  <pre>public record ApiResponse&lt;T&gt;(boolean success, String message, T data) { ... }</pre>
+  <ul>
+    <li><strong>Lý do dùng record:</strong> Java 17 immutable DTO, tự sinh constructor, getter, toString, equals/hashCode.</li>
+    <li><strong>@JsonInclude(NON_NULL):</strong> Tránh trả field <code>data: null</code> trong response lỗi, giảm kích thước JSON.</li>
+    <li>Client luôn kiểm tra <code>success</code> boolean trước khi đọc <code>data</code>.</li>
+  </ul>
+
+  <h3>6.2. GlobalExceptionHandler (@RestControllerAdvice)</h3>
+  <table>
+    <tr><th>Exception</th><th>HTTP Status</th><th>Ý nghĩa</th></tr>
+    <tr><td>ResourceNotFoundException</td><td>404</td><td>ID không tồn tại (đơn hàng, sản phẩm, địa chỉ...)</td></tr>
+    <tr><td>BadRequestException</td><td>400</td><td>Lỗi nghiệp vụ (email đã tồn tại, không đủ số dư...)</td></tr>
+    <tr><td>InsufficientStockException</td><td>400</td><td>Hết hàng khi đặt</td></tr>
+    <tr><td>BadCredentialsException</td><td>401</td><td>Sai email/mật khẩu</td></tr>
+    <tr><td>DisabledException</td><td>401</td><td>Tài khoản bị khóa</td></tr>
+    <tr><td>MethodArgumentNotValidException</td><td>400</td><td>Lỗi validation DTO (trả map field-error)</td></tr>
+    <tr><td>Exception (catch-all)</td><td>500</td><td>Lỗi hệ thống không lường trước</td></tr>
+  </table>
+  <p><strong>Lợi ích:</strong> Controller không cần viết try-catch; mọi lỗi đều trả về cùng cấu trúc JSON, frontend xử lý đồng nhất.</p>
+</div>
+
+<div class="card">
+  <h2>7. CORS, Upload &amp; Static Resource</h2>
+
+  <h3>7.1. CORS</h3>
+  <ul>
+    <li><code>CorsConfig</code> tạo <code>CorsFilter</code> bean với <code>allowedOriginPatterns("*")</code> và <code>allowCredentials(true)</code>.</li>
+    <li><strong>Lý do:</strong> Frontend chạy trên Vite (port 5173) hoặc React (port 3000), có thể dùng Ngrok khi demo. Cần accept cookie/token cross-origin.</li>
+  </ul>
+
+  <h3>7.2. Upload ảnh</h3>
+  <ul>
+    <li>Multipart max 10MB (cấu hình trong <code>application.yml</code>).</li>
+    <li>Ảnh lưu vào thư mục <code>./uploads/</code> (hoặc đường dẫn tùy chỉnh qua <code>UPLOAD_DIR</code>).</li>
+    <li><code>WebMvcConfig</code> map <code>/uploads/**</code> → <code>file:./uploads/</code> để truy cập trực tiếp qua URL. <strong>Lý do:</strong> Đơn giản, không cần S3 cho MVP; dễ backup toàn bộ thư mục.</li>
+  </ul>
+
+  <h3>7.3. Serve frontend build (optional)</h3>
+  <p><code>WebMvcConfig</code> hỗ trợ serve static assets từ thư mục <code>dist/</code> của Vite build. Nếu deploy monolith (backend + frontend cùng server), chỉ cần set <code>app.frontend.dir</code>.</p>
+</div>
+
+<div class="card">
+  <h2>8. Tài liệu hóa API (OpenAPI / Swagger)</h2>
+  <ul>
+    <li><code>OpenApiConfig</code> định nghĩa custom <code>OpenAPI</code> bean với tiêu đề, mô tả, contact, và security scheme <code>Bearer Token</code>.</li>
+    <li>Mỗi Controller dùng <code>@Tag(name="...")</code> để nhóm endpoint trong Swagger UI.</li>
+    <li>Swagger UI path: <code>/swagger-ui.html</code>; API docs JSON: <code>/v3/api-docs</code>.</li>
+    <li><strong>Lý do:</strong> Giảm thời gian viết tài liệu thủ công; tester/frontend dev có thể "Try it out" ngay trên trình duyệt; security scheme giúp nhập JWT một lần và áp dụng cho mọi request.</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h2>9. Các tính năng nổi bật khác</h2>
+
+  <h3>9.1. Khuyến mãi (Promotion)</h3>
+  <ul>
+    <li>Hỗ trợ <strong>PERCENTAGE</strong> (phần trăm, có giới hạn maxDiscount) và <strong>FIXED</strong> (số tiền cố định).</li>
+    <li>Ràng buộc: minOrderAmount, usageLimit, startDate/endDate, isActive.</li>
+    <li>Quan hệ N-N với Product: cho phép áp dụng mã toàn shop hoặc chỉ một nhóm sản phẩm.</li>
+  </ul>
+
+  <h3>9.2. Quản lý kho (Inventory)</h3>
+  <ul>
+    <li>Mỗi thay đổi tồn kho (nhập hàng, bán hàng, hoàn trả) ghi log vào <code>InventoryLog</code> với type (IN/OUT/ADJUSTMENT) và lý do.</li>
+    <li><strong>Lý do:</strong> Audit trail, đối soát khi có chênh lệch kho thực tế.</li>
+  </ul>
+
+  <h3>9.3. Đánh giá sản phẩm (Review)</h3>
+  <ul>
+    <li>Customer đánh giá sau khi mua. Review gắn với Product và User.</li>
+    <li>GET public cho phép khách xem đánh giá trước khi mua (không cần đăng nhập).</li>
+  </ul>
+
+  <h3>9.4. Wishlist</h3>
+  <ul>
+    <li>Lưu sản phẩm yêu thích theo user. Dùng entity <code>WishlistItem</code> để dễ mở rộng thêm ngày thêm, ghi chú sau này.</li>
+  </ul>
+
+  <h3>9.5. DataInitializer</h3>
+  <ul>
+    <li>Chạy <code>CommandLineRunner</code> khi khởi động. Nếu DB chưa có user nào, tạo 3 tài khoản mẫu (Admin, Staff, Customer).</li>
+    <li><strong>Lý do:</strong> Giúp dev/test chạy ngay sau clone repo, không cần insert SQL thủ công.</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h2>10. Tóm tắt quyết định thiết kế theo từng bước</h2>
+
+  <table>
+    <tr><th>Bước</th><th>Quyết định</th><th>Nguyên nhân</th></tr>
+    <tr>
+      <td>1. Chọn framework</td>
+      <td>Spring Boot thay vì Express/NestJS</td>
+      <td>Team có nền tảng Java; Spring ecosystem mạnh (Security, Data, Validation); dễ tuyển dụng và bảo trì dài hạn.</td>
+    </tr>
+    <tr>
+      <td>2. Chọn CSDL</td>
+      <td>MySQL + JPA (Hibernate)</td>
+      <td>Dữ liệu có cấu trúc rõ ràng (đơn hàng, kho, tài chính) cần ACID transaction. JPA giảm code SQL thủ công.</td>
+    </tr>
+    <tr>
+      <td>3. Chọn auth</td>
+      <td>JWT stateless thay vì session cookie</td>
+      <td>Frontend là SPA (React/Vite); backend có thể scale nhiều instance; giảm lưu trữ session server-side.</td>
+    </tr>
+    <tr>
+      <td>4. Tách entity/DTO</td>
+      <td>Không trả entity trực tiếp ra API</td>
+      <td>Ẩn password, internal ID, lazy collections; giữ ổn định API contract khi refactor DB.</td>
+    </tr>
+    <tr>
+      <td>5. Tách Product/Variant</td>
+      <td>ProductVariant riêng biệt</td>
+      <td>Mỗi size/color có giá và tồn kho riêng; tránh lặp lại thông tin chung (tên, mô tả, ảnh).</td>
+    </tr>
+    <tr>
+      <td>6. Tách Payment</td>
+      <td>Payment là entity độc lập, 1-1 với Order</td>
+      <td>Hỗ trợ đổi phương thức thanh toán sau khi đặt; dễ đối soát với ngân hàng/VietQR.</td>
+    </tr>
+    <tr>
+      <td>7. Phân quyền 3 role</td>
+      <td>ADMIN / STAFF / CUSTOMER</td>
+      <td>Least privilege: Staff không thể xóa user hay sửa cấu hình ngân hàng; Admin tập trung quản lý hệ thống.</td>
+    </tr>
+    <tr>
+      <td>8. Upload local</td>
+      <td>Lưu ảnh vào ./uploads, serve qua Spring</td>
+      <td>MVP đơn giản, không phụ thuộc dịch vụ bên thứ 3 (S3/Cloudinary); dễ backup và migrate sau.</td>
+    </tr>
+    <tr>
+      <td>9. Global exception handler</td>
+      <td>@RestControllerAdvice + custom exceptions</td>
+      <td>Controller gọn; response đồng nhất; frontend xử lý lỗi theo 1 pattern duy nhất.</td>
+    </tr>
+    <tr>
+      <td>10. Swagger/OpenAPI</td>
+      <td>springdoc-openapi tự động</td>
+      <td>Giảm tài liệu thủ công; tester có thể gọi thử API ngay; mô tả chi tiết auth và phân quyền.</td>
+    </tr>
+  </table>
+</div>
+
+<div class="card">
+  <h2>11. Hướng cải tiến (nếu triển khai production)</h2>
+  <ul>
+    <li><strong>Database migration:</strong> Thay <code>ddl-auto: update</code> bằng Flyway hoặc Liquibase để version control schema.</li>
+    <li><strong>Optimistic locking:</strong> Thêm <code>@Version</code> vào ProductVariant để tránh race condition khi nhiều người đặt cùng lúc.</li>
+    <li><strong>Redis:</strong> Cache danh mục, sản phẩm nổi bật; lưu session/token blacklist khi logout.</li>
+    <li><strong>Async:</strong> Gửi email (xác nhận đơn, reset password) qua @Async hoặc message queue (RabbitMQ/Kafka).</li>
+    <li><strong>Rate limiting:</strong> Giới hạn số lần gọi API đăng nhập / webhook để chống brute-force và spam.</li>
+    <li><strong>Cloud storage:</strong> Chuyển upload sang S3/Cloudinary khi lưu trữ lớn, hỗ trợ CDN.</li>
+    <li><strong>Monitoring:</strong> Tích hợp Spring Boot Actuator + Micrometer + Prometheus/Grafana.</li>
+  </ul>
+</div>
+
+<footer style="text-align:center; color:var(--secondary); margin-top:32px;">
+  Báo cáo được tạo tự động từ phân tích mã nguồn backend.
+</footer>
+
+</body>
+</html>

@@ -6,6 +6,7 @@ import com.cuahang.quanao.entity.*;
 import com.cuahang.quanao.exception.ResourceNotFoundException;
 import com.cuahang.quanao.repository.CartItemRepository;
 import com.cuahang.quanao.repository.ProductVariantRepository;
+import com.cuahang.quanao.service.CartService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,7 +17,7 @@ import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
-public class CartServiceImpl {
+public class CartServiceImpl implements CartService {
 
     private final CartItemRepository cartItemRepository;
     private final ProductVariantRepository variantRepository;

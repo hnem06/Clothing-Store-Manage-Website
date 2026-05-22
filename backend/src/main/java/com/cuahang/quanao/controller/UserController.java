@@ -5,7 +5,7 @@ import com.cuahang.quanao.dto.response.UserResponse;
 import com.cuahang.quanao.entity.User;
 import com.cuahang.quanao.enums.Role;
 import com.cuahang.quanao.repository.UserRepository;
-import com.cuahang.quanao.service.impl.AuthServiceImpl;
+import com.cuahang.quanao.service.impl.AuthServiceImpl; // static utility method reference
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
