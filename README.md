@@ -13,6 +13,7 @@
 - [API Documentation (Swagger UI)](#api-documentation-swagger-ui)
 - [Frontend React](#frontend-react)
 - [Tích Hợp Thanh Toán](#tích-hợp-thanh-toán--web2m-webhook)
+- [Kiểm Thử](#kiểm-thử)
 - [Cấu Trúc Project](#cấu-trúc-project-tổng-quan)
 
 ---
@@ -64,8 +65,12 @@ cd Clothing-Store-Manage-Website
 1. Mở **XAMPP Control Panel** → Start **MySQL** và **Apache**
 2. Truy cập **PHPMyAdmin** tại `http://localhost/phpmyadmin`
 3. Tạo database mới tên `store` (charset: `utf8mb4_general_ci`)
+4. (Nên làm) Chọn database `store` → **Import** → chọn file [`database/store.sql`](database/store.sql) → **Go**.
+   File gồm 16 bảng và dữ liệu mẫu: 3 tài khoản, danh mục, 25 sản phẩm có biến thể size – màu và ảnh
+   (ảnh nằm sẵn trong `backend/uploads/`), mã khuyến mãi, vài đơn hàng thử.
+   Dòng lệnh: `mysql -u root store < database/store.sql`
 
-> Hibernate sẽ tự động tạo toàn bộ bảng khi backend khởi động lần đầu (`ddl-auto: update`).
+> Bỏ qua bước 4 thì Hibernate vẫn tự tạo toàn bộ bảng khi backend khởi động lần đầu (`ddl-auto: update`) và chỉ tạo 3 tài khoản mặc định, chưa có sản phẩm.
 
 ---
 
@@ -290,17 +295,24 @@ stateDiagram-v2
     [*] --> PENDING_PAYMENT: Đặt hàng (Chuyển khoản)
     [*] --> PENDING: Đặt hàng (COD)
     PENDING_PAYMENT --> PENDING: Thanh toán thành công
-    PENDING_PAYMENT --> CANCELLED: Hết thời gian / Hủy
-    PENDING --> CONFIRMED: Admin xác nhận
-    PENDING --> CANCELLED: Hủy đơn
+    PENDING_PAYMENT --> CANCELLED: Khách / nhân viên hủy
+    PENDING --> CONFIRMED: Nhân viên xác nhận
+    PENDING --> CANCELLED: Khách / nhân viên hủy
     CONFIRMED --> PROCESSING: Đang xử lý
+    CONFIRMED --> CANCELLED: Nhân viên hủy
     PROCESSING --> SHIPPING: Giao hàng
+    PROCESSING --> CANCELLED: Nhân viên hủy
     SHIPPING --> DELIVERED: Đã giao
     SHIPPING --> RETURNED: Trả hàng
+    DELIVERED --> RETURNED: Trả hàng
     DELIVERED --> [*]
     CANCELLED --> [*]
     RETURNED --> [*]
 ```
+
+> Các bước chuyển được kiểm tra ở `OrderServiceImpl.canTransition()` — bước sai quy trình trả lỗi 400.
+> Khi vào `CANCELLED` hoặc `RETURNED`: tồn kho được hoàn lại; đơn đã thanh toán được hoàn tiền vào số dư (`REFUNDED`),
+> chưa thanh toán thì thanh toán chuyển `FAILED`. Khi `DELIVERED`, thanh toán COD được ghi nhận `COMPLETED`.
 
 ---
 
@@ -399,7 +411,7 @@ backend/
 │   │   ├── DashboardController.java         ← /api/dashboard
 │   │   ├── StoreSettingController.java      ← /api/store-settings
 │   │   ├── UploadController.java            ← /api/upload
-│   │   └── WebhookController.java           ← /api/webhook/web2m
+│   │   └── WebhookController.java           ← /api/webhook/bank, /api/webhook/web2m
 │   │
 │   └── exception/
 │       ├── GlobalExceptionHandler.java
@@ -417,22 +429,27 @@ backend/
 |--------|-----------|--------|------|
 | `/api/auth` | AuthController | Đăng nhập, đăng ký | Public |
 | `/api/products` | ProductController | CRUD sản phẩm, biến thể, ảnh | Public (GET) · STAFF+ (CUD) |
-| `/api/categories` | CategoryController | CRUD danh mục + upload ảnh | Public (GET) · ADMIN (CUD) |
-| `/api/orders` | OrderController | Đặt hàng, quản lý đơn hàng | CUSTOMER+ · STAFF+ |
+| `/api/categories` | CategoryController | CRUD danh mục + upload ảnh | Public (GET) · STAFF+ (CUD) |
+| `/api/orders` | OrderController | Đặt hàng, quản lý đơn hàng | Đăng nhập (đơn của mình) · STAFF+ (xem tất cả, đổi trạng thái) |
 | `/api/cart` | CartController | Giỏ hàng | CUSTOMER |
 | `/api/users` | UserController | Quản lý tài khoản | ADMIN |
 | `/api/addresses` | AddressController | Địa chỉ giao hàng | CUSTOMER |
 | `/api/dashboard` | DashboardController | Thống kê doanh thu | ADMIN |
-| `/api/store-settings` | StoreSettingController | Cấu hình cửa hàng | Public (GET) · ADMIN (PUT) |
-| `/api/upload` | UploadController | Upload hình ảnh | Authenticated |
-| `/api/webhook/web2m` | WebhookController | Webhook thanh toán | Bearer Token |
+| `/api/settings` | StoreSettingController | Cấu hình cửa hàng | Public (`GET /public`) · ADMIN (PUT) |
+| `/api/upload` | UploadController | Upload hình ảnh | STAFF+ |
+| `/api/inventory` | InventoryController | Phiếu kho, lịch sử kho, cảnh báo sắp hết hàng | STAFF+ |
+| `/api/promotions` | PromotionController | Mã khuyến mãi, kiểm tra mã | Đăng nhập (kiểm tra mã) · ADMIN (CUD) |
+| `/api/reviews` | ReviewController | Đánh giá sản phẩm | Public (GET) · CUSTOMER (viết) · STAFF+ (duyệt/ẩn) |
+| `/api/wishlist` | WishlistController | Danh sách yêu thích | CUSTOMER |
+| `/api/webhook/bank` | WebhookController | Webhook dịch vụ báo giao dịch ngân hàng | Header `signature` |
+| `/api/webhook/web2m` | WebhookController | Webhook thanh toán Web2M | Bearer Token |
 
 ### Phân Quyền
 
 | Vai trò | Quyền hạn |
 |---------|-----------|
 | `ADMIN` | Toàn quyền — quản lý users, sản phẩm, đơn hàng, khuyến mãi, kho, thống kê, cài đặt |
-| `STAFF` | Quản lý sản phẩm, đơn hàng, kho hàng |
+| `STAFF` | Quản lý sản phẩm, danh mục, đơn hàng, kho hàng, duyệt đánh giá (không xem Dashboard, Khuyến mãi, Người dùng, Cấu hình) |
 | `CUSTOMER` | Mua sắm, giỏ hàng, đặt hàng, đánh giá, quản lý profile & địa chỉ |
 
 ### Luồng Xác Thực JWT
@@ -476,7 +493,7 @@ Project tích hợp **Swagger UI** (springdoc-openapi) để xem và test tất 
      "password": "admin123"
    }
    ```
-3. **Copy token** từ response (`data.token`)
+3. **Copy token** từ response (`data.accessToken`)
 4. **Nhấn Authorize** (nút 🔓 góc trên phải) → dán token → **Authorize**
 5. Giờ có thể test tất cả API yêu cầu đăng nhập
 
@@ -618,6 +635,37 @@ sequenceDiagram
 3. **Webhook** — Khi tiền về tài khoản, Web2M gửi POST đến `/api/webhook/web2m`. Backend xác thực Bearer Token, tìm mã đơn trong nội dung giao dịch, kiểm tra số tiền → cập nhật trạng thái
 4. **Polling** — Frontend tự polling trạng thái mỗi 5 giây. Khi phát hiện thanh toán thành công → hiển thị thông báo
 5. **Đổi phương thức** — Khách có thể chuyển từ chuyển khoản sang COD khi đơn đang ở `PENDING_PAYMENT`
+
+### Webhook dịch vụ báo giao dịch ngân hàng (thay cho Web2M)
+
+Ngoài Web2M, backend nhận webhook của dịch vụ báo giao dịch ngân hàng tại `POST /api/webhook/bank`:
+
+- Xác thực bằng header `signature` = giá trị `BANK_WEBHOOK_SIGNATURE` trong `backend/.env` (so sánh thời gian hằng; chưa cấu hình thì từ chối mọi request, trả 401).
+- Body: `{"status":"success","transactions":[{"transactionID","amount","description","transactionDate","type"}]}`; trả HTTP 200 `{"status":true,"msg":"OK"}` khi đã nhận.
+- Mỗi giao dịch dùng chung quy tắc xác nhận với Web2M: tiền vào (`IN`), nội dung có mã đơn, đơn đang `PENDING_PAYMENT`, đủ số tiền. Gửi lại cùng giao dịch không xác nhận lần hai.
+- Chạy trên máy cá nhân: dùng `python3 ../result/MoWebhookCongKhai.py` (thư mục BTL) để mở URL công khai qua ngrok chỉ cho đường dẫn webhook, rồi nhập URL đó vào trang cấu hình của dịch vụ.
+
+---
+
+## Kiểm Thử
+
+Bộ kiểm thử tự động nằm trong `backend/src/test` và **không cần bật MySQL** (dùng H2 trong bộ nhớ, chế độ `MODE=MySQL`,
+cấu hình ở `src/test/resources/application-test.yml`).
+
+```bash
+cd backend
+./mvnw test        # Windows: mvnw.cmd test
+```
+
+| Loại | Lớp test | Nội dung |
+|------|----------|----------|
+| Unit (JUnit 5 + Mockito) | `OrderServiceImplTest` | Đặt hàng, tính tiền/phí ship/khuyến mãi, hủy đơn, máy trạng thái, hoàn kho/hoàn tiền, phân quyền xem đơn |
+| | `PromotionServiceImplTest` | Kiểm tra & tạo mã khuyến mãi |
+| | `CartAndInventoryServiceTest` | Giỏ hàng, phiếu kho, cảnh báo sắp hết hàng |
+| | `AuthAndWebhookServiceTest` | Đăng ký, đổi/quên mật khẩu, webhook dịch vụ ngân hàng và Web2M |
+| Integration (`@SpringBootTest` + MockMvc) | `ApiIntegrationTest` | Gọi API thật với JWT: xác thực, phân quyền 401/403, luồng mua hàng đầu–cuối, webhook |
+
+Kết quả hiện tại: **92 lượt chạy (78 ca kiểm thử) — 0 lỗi**.
 
 ---
 
