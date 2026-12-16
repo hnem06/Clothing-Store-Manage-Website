@@ -24,12 +24,15 @@ public class PromotionController {
 
     private final PromotionService promotionService;
 
+    // Danh sách mã là thông tin nội bộ: khách chỉ được kiểm tra một mã cụ thể qua POST /validate
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'STAFF')")
     public ResponseEntity<ApiResponse<List<PromotionResponse>>> getAll() {
         return ResponseEntity.ok(ApiResponse.success(promotionService.getAllPromotions()));
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'STAFF')")
     public ResponseEntity<ApiResponse<PromotionResponse>> getById(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.success(promotionService.getPromotionById(id)));
     }

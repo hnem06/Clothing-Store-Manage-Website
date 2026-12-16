@@ -3,6 +3,8 @@ package com.cuahang.quanao.controller;
 import com.cuahang.quanao.dto.response.ApiResponse;
 import com.cuahang.quanao.entity.Address;
 import com.cuahang.quanao.entity.User;
+import com.cuahang.quanao.exception.ResourceNotFoundException;
+import com.cuahang.quanao.exception.BadRequestException;
 import com.cuahang.quanao.repository.AddressRepository;
 import com.cuahang.quanao.service.AuthService;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +35,12 @@ public class AddressController {
     public ResponseEntity<ApiResponse<AddressDto>> createAddress(@RequestBody Map<String, String> body) {
         User user = authService.getCurrentUser();
         boolean isFirst = addressRepository.findByUserId(user.getId()).isEmpty();
+        for (String field : List.of("receiverName", "phone", "province", "district", "ward", "streetAddress")) {
+            String value = body.get(field);
+            if (value == null || value.isBlank()) {
+                throw new BadRequestException("Vui lòng nhập đầy đủ thông tin địa chỉ (" + field + ")");
+            }
+        }
         Address address = Address.builder()
             .user(user)
             .receiverName(body.get("receiverName"))
@@ -60,7 +68,11 @@ public class AddressController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id) {
-        addressRepository.deleteById(id);
+        User user = authService.getCurrentUser();
+        Address address = addressRepository.findById(id)
+            .filter(a -> a.getUser().getId().equals(user.getId()))   // chỉ xóa địa chỉ của chính mình
+            .orElseThrow(() -> new ResourceNotFoundException("Địa chỉ", id));
+        addressRepository.delete(address);
         return ResponseEntity.ok(ApiResponse.success("Đã xóa địa chỉ", null));
     }
 

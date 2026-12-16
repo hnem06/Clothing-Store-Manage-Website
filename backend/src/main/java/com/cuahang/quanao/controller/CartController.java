@@ -4,6 +4,7 @@ import com.cuahang.quanao.dto.request.CartItemRequest;
 import com.cuahang.quanao.dto.response.ApiResponse;
 import com.cuahang.quanao.dto.response.CartResponse;
 import com.cuahang.quanao.entity.User;
+import com.cuahang.quanao.exception.BadRequestException;
 import com.cuahang.quanao.service.AuthService;
 import com.cuahang.quanao.service.CartService;
 import jakarta.validation.Valid;
@@ -38,12 +39,17 @@ public class CartController {
     @PutMapping("/items/{id}")
     public ResponseEntity<ApiResponse<CartResponse>> updateItem(@PathVariable Long id, @RequestBody Map<String, Integer> body) {
         User user = authService.getCurrentUser();
-        return ResponseEntity.ok(ApiResponse.success(cartService.updateQuantity(user, id, body.get("quantity"))));
+        Integer quantity = body.get("quantity");
+        if (quantity == null) {
+            throw new BadRequestException("Thiếu số lượng");
+        }
+        return ResponseEntity.ok(ApiResponse.success(cartService.updateQuantity(user, id, quantity)));
     }
 
     @DeleteMapping("/items/{id}")
     public ResponseEntity<ApiResponse<Void>> removeItem(@PathVariable Long id) {
-        cartService.removeItem(id);
+        User user = authService.getCurrentUser();
+        cartService.removeItem(user, id);
         return ResponseEntity.ok(ApiResponse.success("Đã xóa khỏi giỏ hàng", null));
     }
 

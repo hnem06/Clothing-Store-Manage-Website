@@ -17,6 +17,12 @@ public interface OrderService {
     Map<String, Object> getBankInfo(Long orderId, User user);
     List<OrderResponse> getMyOrders(Long userId);
     PagedResponse<OrderResponse> getAllOrders(OrderStatus status, int page, int size);
+    /** Admin tìm đơn theo từ khóa (mã đơn, người nhận, SĐT, email) và trạng thái. */
+    PagedResponse<OrderResponse> searchOrders(String keyword, OrderStatus status, int page, int size);
+    /** Tự hủy đơn chuyển khoản chưa thanh toán tạo trước cutoff; trả về số đơn đã hủy. */
+    int cancelUnpaidOrdersCreatedBefore(java.time.LocalDateTime cutoff);
     OrderResponse getOrder(Long id);
+    /** Xem chi tiết đơn: chủ đơn hoặc ADMIN/STAFF mới được xem. */
+    OrderResponse getOrderForUser(Long id, User currentUser);
     OrderResponse updateStatus(Long id, OrderStatus newStatus);
 }

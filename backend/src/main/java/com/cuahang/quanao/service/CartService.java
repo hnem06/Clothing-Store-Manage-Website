@@ -8,6 +8,6 @@ public interface CartService {
     CartResponse getCart(User user);
     CartResponse addToCart(User user, CartItemRequest request);
     CartResponse updateQuantity(User user, Long itemId, int quantity);
-    void removeItem(Long itemId);
+    void removeItem(User user, Long itemId);
     void clearCart(User user);
 }

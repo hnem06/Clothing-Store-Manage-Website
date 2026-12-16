@@ -5,9 +5,12 @@ import com.cuahang.quanao.dto.response.PagedResponse;
 import com.cuahang.quanao.dto.response.ProductResponse;
 import com.cuahang.quanao.entity.*;
 import com.cuahang.quanao.enums.Gender;
+import com.cuahang.quanao.enums.InventoryType;
+import com.cuahang.quanao.exception.BadRequestException;
 import com.cuahang.quanao.exception.ResourceNotFoundException;
 import com.cuahang.quanao.repository.*;
 import com.cuahang.quanao.service.ProductService;
+import com.cuahang.quanao.util.SlugUtil;
 import lombok.RequiredArgsConstructor;
 import jakarta.persistence.EntityManager;
 import org.springframework.data.domain.Page;
@@ -34,6 +37,8 @@ public class ProductServiceImpl implements ProductService {
     private final ProductImageRepository imageRepository;
     private final ReviewRepository reviewRepository;
     private final EntityManager entityManager;
+    private final InventoryLogRepository inventoryLogRepository;
+    private final com.cuahang.quanao.service.AuthService authService;
 
     @Transactional
     public ProductResponse create(ProductRequest request) {
@@ -65,10 +70,12 @@ public class ProductServiceImpl implements ProductService {
                     .priceAdjustment(vr.priceAdjustment() != null ? vr.priceAdjustment() : BigDecimal.ZERO)
                     .stockQuantity(vr.stockQuantity() != null ? vr.stockQuantity() : 0)
                     .isActive(true).build();
-                variantRepository.save(variant);
+                variant = variantRepository.save(variant);
+                if (variant.getStockQuantity() > 0) {
+                    logStock(variant, InventoryType.IMPORT, variant.getStockQuantity(), "Tồn kho ban đầu khi tạo sản phẩm");
+                }
             }
         }
-
         if (request.imageUrls() != null) {
             AtomicInteger order = new AtomicInteger(0);
             for (String url : request.imageUrls()) {
@@ -103,10 +110,12 @@ public class ProductServiceImpl implements ProductService {
         }
         productRepository.save(product);
 
-        // Delete old variants and images via JPQL (bypasses Hibernate cache)
+        // Biến thể: ĐỒNG BỘ theo SKU thay vì xóa hết rồi thêm lại. Biến thể đã có trong đơn hàng / giỏ hàng / lịch sử kho
+        // không thể xóa (khóa ngoại) → giữ nguyên dòng cũ, chỉ cập nhật; biến thể bị bỏ thì ẩn (ngừng bán).
         if (request.variants() != null) {
-            variantRepository.deleteByProductIdJpql(id);
+            syncVariants(product, request.variants());
         }
+        // Ảnh không được bảng nào khác tham chiếu → xóa và thêm lại theo đúng thứ tự mới
         if (request.imageUrls() != null) {
             imageRepository.deleteByProductIdJpql(id);
         }
@@ -117,24 +126,6 @@ public class ProductServiceImpl implements ProductService {
 
         // Re-fetch clean product
         Product freshProduct = productRepository.findById(id).orElseThrow();
-
-        // Insert new variants
-        if (request.variants() != null) {
-            AtomicInteger idx = new AtomicInteger(1);
-            for (ProductRequest.VariantRequest vr : request.variants()) {
-                String sku = (vr.sku() != null && !vr.sku().isBlank())
-                    ? vr.sku()
-                    : generateSku(freshProduct.getName(), idx.getAndIncrement());
-                ProductVariant variant = ProductVariant.builder()
-                    .product(freshProduct).size(vr.size()).color(vr.color()).colorCode(vr.colorCode())
-                    .imageIndex(vr.imageIndex())
-                    .sku(sku)
-                    .priceAdjustment(vr.priceAdjustment() != null ? vr.priceAdjustment() : BigDecimal.ZERO)
-                    .stockQuantity(vr.stockQuantity() != null ? vr.stockQuantity() : 0)
-                    .isActive(true).build();
-                variantRepository.save(variant);
-            }
-        }
 
         // Insert new images
         if (request.imageUrls() != null) {
@@ -147,7 +138,80 @@ public class ProductServiceImpl implements ProductService {
             }
         }
 
+        entityManager.flush();
+        entityManager.clear();
         return toResponse(productRepository.findById(id).orElseThrow());
+    }
+
+    /**
+     * Đồng bộ danh sách biến thể của sản phẩm với danh sách admin gửi lên:
+     * khớp theo SKU (hoặc cùng size + màu) → cập nhật; chưa có → thêm mới; không còn trong danh sách → ẩn.
+     * Mọi thay đổi tồn kho đều ghi phiếu kho để số tồn luôn truy vết được.
+     */
+    private void syncVariants(Product product, List<ProductRequest.VariantRequest> requests) {
+        List<ProductVariant> existing = variantRepository.findByProductId(product.getId());
+        java.util.Map<String, ProductVariant> bySku = new java.util.HashMap<>();
+        existing.forEach(v -> bySku.put(v.getSku(), v));
+        java.util.Set<Long> kept = new java.util.HashSet<>();
+        java.util.Set<String> seenSku = new java.util.HashSet<>();
+        AtomicInteger idx = new AtomicInteger(existing.size() + 1);
+
+        for (ProductRequest.VariantRequest vr : requests) {
+            String sku = (vr.sku() != null && !vr.sku().isBlank())
+                ? vr.sku().trim() : generateSku(product.getName(), idx.getAndIncrement());
+            if (!seenSku.add(sku)) {
+                throw new BadRequestException("SKU " + sku + " bị trùng trong danh sách biến thể");
+            }
+            ProductVariant v = bySku.get(sku);
+            if (v == null) {  // đổi SKU nhưng vẫn là size + màu cũ → dùng lại dòng cũ
+                v = existing.stream()
+                    .filter(e -> !kept.contains(e.getId()))                 // chưa được dòng khác dùng
+                    .filter(e -> !bySkuRequested(requests, e.getSku()))     // SKU cũ không được yêu cầu ở dòng khác
+                    .filter(e -> java.util.Objects.equals(e.getSize(), vr.size())
+                              && java.util.Objects.equals(e.getColor(), vr.color()))
+                    .findFirst().orElse(null);
+            }
+            variantRepository.findBySku(sku)
+                .filter(other -> !other.getProduct().getId().equals(product.getId()))
+                .ifPresent(other -> { throw new BadRequestException("SKU " + sku + " đã được dùng cho sản phẩm \"" + other.getProduct().getName() + "\""); });
+            boolean isNew = v == null;
+            if (isNew) v = ProductVariant.builder().product(product).stockQuantity(0).build();
+            int oldStock = v.getStockQuantity() != null ? v.getStockQuantity() : 0;
+            int newStock = vr.stockQuantity() != null ? vr.stockQuantity() : oldStock;
+            if (newStock < 0) throw new BadRequestException("Tồn kho không được âm (SKU " + sku + ")");
+
+            v.setSku(sku);
+            v.setSize(vr.size());
+            v.setColor(vr.color());
+            v.setColorCode(vr.colorCode());
+            v.setImageIndex(vr.imageIndex());
+            v.setPriceAdjustment(vr.priceAdjustment() != null ? vr.priceAdjustment() : BigDecimal.ZERO);
+            v.setStockQuantity(newStock);
+            v.setIsActive(true);
+            v = variantRepository.save(v);
+            kept.add(v.getId());
+
+            if (isNew && newStock > 0) {
+                logStock(v, InventoryType.IMPORT, newStock, "Tồn kho ban đầu khi thêm biến thể");
+            } else if (!isNew && newStock != oldStock) {
+                logStock(v, InventoryType.ADJUSTMENT, newStock, "Điều chỉnh khi sửa sản phẩm: " + oldStock + " → " + newStock);
+            }
+        }
+        for (ProductVariant e : existing) {
+            if (!kept.contains(e.getId()) && !Boolean.FALSE.equals(e.getIsActive())) {
+                e.setIsActive(false);  // ngừng bán, giữ lại để đơn hàng cũ vẫn tra cứu được
+                variantRepository.save(e);
+            }
+        }
+    }
+
+    private static boolean bySkuRequested(List<ProductRequest.VariantRequest> requests, String sku) {
+        return requests.stream().anyMatch(r -> r.sku() != null && sku.equals(r.sku().trim()));
+    }
+
+    private void logStock(ProductVariant variant, InventoryType type, int quantity, String note) {
+        inventoryLogRepository.save(InventoryLog.builder().variant(variant).type(type).quantity(quantity)
+            .note(note).createdBy(authService.getCurrentUser()).build());
     }
 
     @Transactional
@@ -176,8 +240,9 @@ public class ProductServiceImpl implements ProductService {
             BigDecimal minPrice, BigDecimal maxPrice, String keyword,
             int page, int size, String sortBy) {
         Sort sort = switch (sortBy != null ? sortBy : "newest") {
-            case "price_asc" -> Sort.by("basePrice").ascending();
-            case "price_desc" -> Sort.by("basePrice").descending();
+            // Giá khách thấy = giá khuyến mãi nếu có, không thì giá gốc
+            case "price_asc" -> org.springframework.data.jpa.domain.JpaSort.unsafe(Sort.Direction.ASC, "COALESCE(p.salePrice, p.basePrice)");
+            case "price_desc" -> org.springframework.data.jpa.domain.JpaSort.unsafe(Sort.Direction.DESC, "COALESCE(p.salePrice, p.basePrice)");
             case "name" -> Sort.by("name").ascending();
             case "popular" -> Sort.by("viewCount").descending();
             default -> Sort.by("createdAt").descending();
@@ -257,7 +322,9 @@ public class ProductServiceImpl implements ProductService {
 
     public ProductResponse toResponse(Product product) {
         List<ProductResponse.VariantResponse> variants = product.getVariants() != null
-            ? product.getVariants().stream().map(v -> new ProductResponse.VariantResponse(
+            ? product.getVariants().stream()
+                .filter(v -> !Boolean.FALSE.equals(v.getIsActive()))  // biến thể đã bỏ không hiện cho khách / admin
+                .map(v -> new ProductResponse.VariantResponse(
                 v.getId(), v.getSize(), v.getColor(), v.getColorCode(), v.getImageIndex(),
                 v.getSku(), v.getPriceAdjustment(), v.getStockQuantity(), v.getIsActive()
             )).toList() : List.of();
@@ -278,14 +345,13 @@ public class ProductServiceImpl implements ProductService {
             product.getGender() != null ? product.getGender().name() : null,
             product.getBasePrice(), product.getSalePrice(),
             variants, images, avgRating,
-            product.getReviews() != null ? product.getReviews().size() : 0,
+            (int) reviewRepository.countByProductIdAndIsApprovedTrue(product.getId()),
             totalStock, product.getIsFeatured()
         );
     }
 
     private String toSlug(String name) {
-        return name.toLowerCase().replaceAll("[^a-z0-9\\s-]", "")
-            .replaceAll("\\s+", "-").replaceAll("-+", "-").trim();
+        return SlugUtil.toSlug(name, "san-pham");
     }
 
     // Generate SKU: 4 initials of product name + day + month + year(2 digits) + "-" + index

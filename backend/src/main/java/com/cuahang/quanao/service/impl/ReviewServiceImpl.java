@@ -43,7 +43,11 @@ public class ReviewServiceImpl implements ReviewService {
     }
 
     public PagedResponse<ReviewResponse> getAllReviews(int page, int size) {
-        Page<Review> reviewPage = reviewRepository.findAll(
+        return searchReviews(null, null, page, size);
+    }
+
+    public PagedResponse<ReviewResponse> searchReviews(String keyword, Boolean approved, int page, int size) {
+        Page<Review> reviewPage = reviewRepository.search(com.cuahang.quanao.util.SearchUtil.likePattern(keyword), approved,
             PageRequest.of(page, size, Sort.by("createdAt").descending()));
         List<ReviewResponse> content = reviewPage.getContent().stream()
             .map(this::toResponse)
@@ -112,7 +116,10 @@ public class ReviewServiceImpl implements ReviewService {
         Review review = reviewRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Đánh giá", id));
 
-        if (!review.getUser().getId().equals(user.getId())) {
+        // Chủ đánh giá tự xóa được; quản trị viên / nhân viên xóa được mọi đánh giá (kiểm duyệt nội dung)
+        boolean isStaff = user.getRole() == com.cuahang.quanao.enums.Role.ADMIN
+            || user.getRole() == com.cuahang.quanao.enums.Role.STAFF;
+        if (!isStaff && !review.getUser().getId().equals(user.getId())) {
             throw new BadRequestException("Bạn không có quyền xóa đánh giá này");
         }
 

@@ -80,6 +80,9 @@ public class AuthServiceImpl implements AuthService {
         User user = getCurrentUser();
         user.setFullName(request.fullName());
         user.setPhone(request.phone());
+        if (request.avatarUrl() != null) {
+            user.setAvatarUrl(request.avatarUrl());
+        }
         userRepository.save(user);
         return toUserResponse(user);
     }

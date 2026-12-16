@@ -44,9 +44,7 @@ public class PromotionServiceImpl implements PromotionService {
         if (promotionRepository.existsByCode(request.code().toUpperCase())) {
             throw new BadRequestException("Mã khuyến mãi đã tồn tại");
         }
-        if (request.endDate().isBefore(request.startDate())) {
-            throw new BadRequestException("Ngày kết thúc phải sau ngày bắt đầu");
-        }
+        validateRequest(request);
 
         Promotion promotion = Promotion.builder()
             .code(request.code().toUpperCase().trim())
@@ -80,9 +78,7 @@ public class PromotionServiceImpl implements PromotionService {
         if (!promotion.getCode().equalsIgnoreCase(request.code()) && promotionRepository.existsByCode(request.code().toUpperCase())) {
             throw new BadRequestException("Mã khuyến mãi đã tồn tại");
         }
-        if (request.endDate().isBefore(request.startDate())) {
-            throw new BadRequestException("Ngày kết thúc phải sau ngày bắt đầu");
-        }
+        validateRequest(request);
 
         promotion.setCode(request.code().toUpperCase().trim());
         promotion.setName(request.name().trim());
@@ -125,43 +121,38 @@ public class PromotionServiceImpl implements PromotionService {
             return new PromotionValidationResponse(false, "Mã khuyến mãi không tồn tại", null, null, BigDecimal.ZERO);
         }
 
-        if (!Boolean.TRUE.equals(promotion.getIsActive())) {
-            return new PromotionValidationResponse(false, "Mã khuyến mãi đã bị vô hiệu hóa", code, promotion.getName(), BigDecimal.ZERO);
+        // Dùng chung bộ quy tắc với lúc đặt hàng (OrderServiceImpl.promotionProblem) → không bao giờ lệch nhau
+        String problem = OrderServiceImpl.promotionProblem(promotion, subtotal, LocalDateTime.now());
+        if (problem != null) {
+            return new PromotionValidationResponse(false, problem, code, promotion.getName(), BigDecimal.ZERO);
         }
 
-        LocalDateTime now = LocalDateTime.now();
-        if (now.isBefore(promotion.getStartDate())) {
-            return new PromotionValidationResponse(false, "Mã khuyến mãi chưa có hiệu lực", code, promotion.getName(), BigDecimal.ZERO);
-        }
-        if (now.isAfter(promotion.getEndDate())) {
-            return new PromotionValidationResponse(false, "Mã khuyến mãi đã hết hạn", code, promotion.getName(), BigDecimal.ZERO);
-        }
 
-        if (promotion.getUsageLimit() != null && promotion.getUsedCount() >= promotion.getUsageLimit()) {
-            return new PromotionValidationResponse(false, "Mã khuyến mãi đã hết lượt sử dụng", code, promotion.getName(), BigDecimal.ZERO);
-        }
-
-        BigDecimal minOrder = promotion.getMinOrderAmount() != null ? promotion.getMinOrderAmount() : BigDecimal.ZERO;
-        if (subtotal.compareTo(minOrder) < 0) {
-            return new PromotionValidationResponse(false,
-                "Đơn hàng tối thiểu " + minOrder + "đ để áp dụng mã này", code, promotion.getName(), BigDecimal.ZERO);
-        }
 
         BigDecimal discount = calculateDiscount(promotion, subtotal);
         return new PromotionValidationResponse(true, "Áp dụng thành công", code, promotion.getName(), discount);
     }
 
+    /** Dùng chung công thức với lúc đặt hàng để số tiền giảm hiển thị ở Checkout khớp với hóa đơn. */
     public BigDecimal calculateDiscount(Promotion promotion, BigDecimal subtotal) {
-        BigDecimal discount;
-        if (promotion.getDiscountType() == DiscountType.PERCENTAGE) {
-            discount = subtotal.multiply(promotion.getDiscountValue()).divide(BigDecimal.valueOf(100));
-            if (promotion.getMaxDiscount() != null && discount.compareTo(promotion.getMaxDiscount()) > 0) {
-                discount = promotion.getMaxDiscount();
-            }
-        } else {
-            discount = promotion.getDiscountValue();
+        return OrderServiceImpl.calculateDiscount(promotion, subtotal);
+    }
+
+    /** Kiểm tra nghiệp vụ chung cho tạo/sửa mã khuyến mãi. */
+    private void validateRequest(PromotionRequest request) {
+        if (request.endDate().isBefore(request.startDate())) {
+            throw new BadRequestException("Ngày kết thúc phải sau ngày bắt đầu");
         }
-        return discount;
+        if (request.discountValue().signum() <= 0) {
+            throw new BadRequestException("Giá trị giảm phải lớn hơn 0");
+        }
+        if (request.discountType() == DiscountType.PERCENTAGE
+                && request.discountValue().compareTo(BigDecimal.valueOf(100)) > 0) {
+            throw new BadRequestException("Giảm theo phần trăm không được vượt quá 100%");
+        }
+        if (request.usageLimit() != null && request.usageLimit() < 1) {
+            throw new BadRequestException("Số lượt sử dụng tối thiểu là 1");
+        }
     }
 
     private PromotionResponse toResponse(Promotion promotion) {

@@ -32,8 +32,12 @@ public class InventoryServiceImpl implements InventoryService {
     private final AuthService authService;
 
     public PagedResponse<InventoryLogResponse> getInventoryLogs(int page, int size) {
-        Page<InventoryLog> logPage = inventoryLogRepository.findAll(
-            PageRequest.of(page, size, Sort.by("createdAt").descending()));
+        return searchInventoryLogs(null, null, page, size);
+    }
+
+    public PagedResponse<InventoryLogResponse> searchInventoryLogs(String keyword, InventoryType type, int page, int size) {
+        Page<InventoryLog> logPage = inventoryLogRepository.search(com.cuahang.quanao.util.SearchUtil.likePattern(keyword),
+            type, PageRequest.of(page, size, Sort.by("createdAt").descending()));
         List<InventoryLogResponse> content = logPage.getContent().stream()
             .map(this::toResponse)
             .collect(Collectors.toList());
@@ -42,7 +46,7 @@ public class InventoryServiceImpl implements InventoryService {
     }
 
     public List<InventoryLogResponse> getLowStockProducts(int threshold) {
-        List<ProductVariant> lowStock = variantRepository.findByStockQuantityLessThan(threshold);
+        List<ProductVariant> lowStock = variantRepository.findLowStockActive(threshold);
         return lowStock.stream().map(v -> new InventoryLogResponse(
             null, null, null, null,
             v.getId(), v.getSku(),

@@ -51,6 +51,10 @@ web2m:
     account-number: ${WEB2M_BANK_ACCOUNT_NUMBER:}
     account-name: ${WEB2M_BANK_ACCOUNT_NAME:}
 
+# Dịch vụ báo giao dịch ngân hàng (webhook POST /api/webhook/bank, header "signature")
+bank-webhook:
+  signature: ${BANK_WEBHOOK_SIGNATURE:}
+
 springdoc:
   swagger-ui:
     path: /swagger-ui.html

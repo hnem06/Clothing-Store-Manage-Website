@@ -50,10 +50,13 @@ public class Product {
     private Integer viewCount = 0;
 
     @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("id ASC")
     @Builder.Default
     private List<ProductVariant> variants = new ArrayList<>();
 
+    // Giữ đúng thứ tự ảnh: imageIndex của biến thể trỏ vào vị trí trong danh sách này, ảnh cuối là bảng size
     @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("sortOrder ASC, id ASC")
     @Builder.Default
     private List<ProductImage> images = new ArrayList<>();
 

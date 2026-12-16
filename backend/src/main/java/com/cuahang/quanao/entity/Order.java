@@ -40,6 +40,10 @@ public class Order {
     @Column(name = "discount_amount", precision = 12, scale = 0)
     private BigDecimal discountAmount = BigDecimal.ZERO;
 
+    /** Mã khuyến mãi đã áp dụng (để hoàn lại lượt dùng khi đơn bị hủy). */
+    @Column(name = "promotion_code", length = 50)
+    private String promotionCode;
+
     @Column(name = "total_amount", nullable = false, precision = 12, scale = 0)
     private BigDecimal totalAmount;
 

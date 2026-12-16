@@ -7,11 +7,13 @@ import com.cuahang.quanao.dto.response.PagedResponse;
 import com.cuahang.quanao.entity.User;
 import com.cuahang.quanao.enums.OrderStatus;
 import com.cuahang.quanao.enums.PaymentMethod;
+import com.cuahang.quanao.exception.BadRequestException;
 import com.cuahang.quanao.service.AuthService;
 import com.cuahang.quanao.service.OrderService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.*;
 
@@ -40,21 +42,28 @@ public class OrderController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'STAFF')")
     public ResponseEntity<ApiResponse<PagedResponse<OrderResponse>>> getAll(
             @RequestParam(required = false) String status,
+            @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-        OrderStatus s = status != null ? OrderStatus.valueOf(status) : null;
-        return ResponseEntity.ok(ApiResponse.success(orderService.getAllOrders(s, page, size)));
+        OrderStatus s = status != null && !status.isBlank() ? OrderStatus.valueOf(status) : null;
+        return ResponseEntity.ok(ApiResponse.success(orderService.searchOrders(keyword, s, page, size)));
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<OrderResponse>> getById(@PathVariable Long id) {
-        return ResponseEntity.ok(ApiResponse.success(orderService.getOrder(id)));
+        User user = authService.getCurrentUser();
+        return ResponseEntity.ok(ApiResponse.success(orderService.getOrderForUser(id, user)));
     }
 
     @PatchMapping("/{id}/status")
+    @PreAuthorize("hasAnyRole('ADMIN', 'STAFF')")
     public ResponseEntity<ApiResponse<OrderResponse>> updateStatus(@PathVariable Long id, @RequestBody Map<String, String> body) {
+        if (body == null || body.get("status") == null) {
+            throw new BadRequestException("Thiếu trạng thái mới");
+        }
         OrderStatus newStatus = OrderStatus.valueOf(body.get("status"));
         return ResponseEntity.ok(ApiResponse.success("Cập nhật trạng thái thành công", orderService.updateStatus(id, newStatus)));
     }
@@ -73,6 +82,9 @@ public class OrderController {
             @PathVariable Long id,
             @RequestBody Map<String, String> body) {
         User user = authService.getCurrentUser();
+        if (body == null || body.get("method") == null) {
+            throw new BadRequestException("Thiếu phương thức thanh toán");
+        }
         PaymentMethod newMethod = PaymentMethod.valueOf(body.get("method"));
         return ResponseEntity.ok(ApiResponse.success("Đổi phương thức thanh toán thành công",
             orderService.changePaymentMethod(id, user, newMethod)));

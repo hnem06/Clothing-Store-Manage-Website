@@ -31,9 +31,11 @@ public class ReviewController {
     @GetMapping("/admin/all")
     @PreAuthorize("hasAnyRole('ADMIN', 'STAFF')")
     public ResponseEntity<ApiResponse<PagedResponse<ReviewResponse>>> getAllReviews(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Boolean approved,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return ResponseEntity.ok(ApiResponse.success(reviewService.getAllReviews(page, size)));
+        return ResponseEntity.ok(ApiResponse.success(reviewService.searchReviews(keyword, approved, page, size)));
     }
 
     @GetMapping("/product/{productId}/can-review")

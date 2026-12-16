@@ -10,5 +10,7 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
     List<Category> findByParentIsNullAndIsActiveTrue();
     List<Category> findByParentIdAndIsActiveTrue(Long parentId);
     List<Category> findByIsActiveTrue();
+    boolean existsByNameIgnoreCaseAndIsActiveTrue(String name);
+    boolean existsByNameIgnoreCaseAndIsActiveTrueAndIdNot(String name, Long id);
     boolean existsBySlug(String slug);
 }

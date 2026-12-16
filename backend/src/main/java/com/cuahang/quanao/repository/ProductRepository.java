@@ -31,9 +31,13 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     @Query("SELECT p FROM Product p WHERE p.isActive = true " +
            "AND (:categoryIds IS NULL OR p.category.id IN :categoryIds) " +
            "AND (:gender IS NULL OR p.gender = :gender) " +
-           "AND (:minPrice IS NULL OR p.basePrice >= :minPrice) " +
-           "AND (:maxPrice IS NULL OR p.basePrice <= :maxPrice) " +
-           "AND (:keyword IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%')))")
+           // Lọc theo GIÁ BÁN THỰC (giá khuyến mãi nếu có), đúng với giá khách nhìn thấy
+           "AND (:minPrice IS NULL OR COALESCE(p.salePrice, p.basePrice) >= :minPrice) " +
+           "AND (:maxPrice IS NULL OR COALESCE(p.salePrice, p.basePrice) <= :maxPrice) " +
+           // Từ khóa khớp tên, thương hiệu hoặc mã SKU của một biến thể
+           "AND (:keyword IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%')) " +
+           "     OR LOWER(p.brand) LIKE LOWER(CONCAT('%', :keyword, '%')) " +
+           "     OR EXISTS (SELECT 1 FROM ProductVariant v WHERE v.product = p AND LOWER(v.sku) LIKE LOWER(CONCAT('%', :keyword, '%'))))")
     Page<Product> filterProducts(
         @Param("categoryIds") List<Long> categoryIds,
         @Param("gender") Gender gender,
@@ -47,4 +51,6 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     List<Product> findRelatedProducts(@Param("categoryId") Long categoryId, @Param("productId") Long productId, Pageable pageable);
 
     long countByIsActiveTrue();
+
+    long countByCategoryIdAndIsActiveTrue(Long categoryId);
 }

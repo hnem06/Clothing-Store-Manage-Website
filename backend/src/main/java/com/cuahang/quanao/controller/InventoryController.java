@@ -25,9 +25,13 @@ public class InventoryController {
     @GetMapping("/logs")
     @PreAuthorize("hasAnyRole('ADMIN', 'STAFF')")
     public ResponseEntity<ApiResponse<PagedResponse<InventoryLogResponse>>> getLogs(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String type,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return ResponseEntity.ok(ApiResponse.success(inventoryService.getInventoryLogs(page, size)));
+        com.cuahang.quanao.enums.InventoryType t = type != null && !type.isBlank()
+            ? com.cuahang.quanao.enums.InventoryType.valueOf(type) : null;
+        return ResponseEntity.ok(ApiResponse.success(inventoryService.searchInventoryLogs(keyword, t, page, size)));
     }
 
     @GetMapping("/low-stock")

@@ -6,6 +6,7 @@ import com.cuahang.quanao.exception.BadRequestException;
 import com.cuahang.quanao.exception.ResourceNotFoundException;
 import com.cuahang.quanao.repository.CategoryRepository;
 import com.cuahang.quanao.service.CategoryService;
+import com.cuahang.quanao.util.SlugUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -17,6 +18,7 @@ import java.util.stream.Collectors;
 public class CategoryServiceImpl implements CategoryService {
 
     private final CategoryRepository categoryRepository;
+    private final com.cuahang.quanao.repository.ProductRepository productRepository;
 
     public List<CategoryResponse> getAllCategories() {
         List<Category> roots = categoryRepository.findByParentIsNullAndIsActiveTrue();
@@ -37,6 +39,11 @@ public class CategoryServiceImpl implements CategoryService {
     }
 
     public CategoryResponse create(String name, String description, Long parentId, String imageUrl) {
+        if (name == null || name.isBlank()) throw new BadRequestException("Tên danh mục không được để trống");
+        name = name.trim();
+        if (categoryRepository.existsByNameIgnoreCaseAndIsActiveTrue(name)) {
+            throw new BadRequestException("Danh mục \"" + name + "\" đã tồn tại");
+        }
         String slug = toSlug(name);
         if (categoryRepository.existsBySlug(slug)) {
             slug = slug + "-" + System.currentTimeMillis();
@@ -56,7 +63,11 @@ public class CategoryServiceImpl implements CategoryService {
     public CategoryResponse update(Long id, String name, String description, String imageUrl) {
         Category cat = categoryRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Danh mục", id));
-        cat.setName(name);
+        if (name == null || name.isBlank()) throw new BadRequestException("Tên danh mục không được để trống");
+        if (categoryRepository.existsByNameIgnoreCaseAndIsActiveTrueAndIdNot(name.trim(), id)) {
+            throw new BadRequestException("Danh mục \"" + name.trim() + "\" đã tồn tại");
+        }
+        cat.setName(name.trim());
         cat.setDescription(description);
         if (imageUrl != null) {
             cat.setImageUrl(imageUrl);
@@ -68,6 +79,14 @@ public class CategoryServiceImpl implements CategoryService {
     public void delete(Long id) {
         Category cat = categoryRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Danh mục", id));
+        // Không để sản phẩm "mồ côi" (vẫn bán nhưng thuộc danh mục đã ẩn)
+        long products = productRepository.countByCategoryIdAndIsActiveTrue(id);
+        if (products > 0) {
+            throw new BadRequestException("Danh mục còn " + products + " sản phẩm đang bán, hãy chuyển sản phẩm sang danh mục khác trước khi xóa");
+        }
+        if (!categoryRepository.findByParentIdAndIsActiveTrue(id).isEmpty()) {
+            throw new BadRequestException("Danh mục còn danh mục con, hãy xóa hoặc chuyển danh mục con trước");
+        }
         cat.setIsActive(false);
         categoryRepository.save(cat);
     }
@@ -81,7 +100,6 @@ public class CategoryServiceImpl implements CategoryService {
     }
 
     private String toSlug(String name) {
-        return name.toLowerCase().replaceAll("[^a-z0-9\\s-]", "")
-            .replaceAll("\\s+", "-").replaceAll("-+", "-").trim();
+        return SlugUtil.toSlug(name, "danh-muc");
     }
 }

@@ -9,6 +9,7 @@ import com.cuahang.quanao.enums.PaymentStatus;
 import com.cuahang.quanao.repository.OrderRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,6 +29,10 @@ public class WebhookService {
     private final OrderRepository orderRepository;
     private final Web2mProperties web2mProperties;
 
+    // Chữ ký (API Signature) của dịch vụ báo giao dịch ngân hàng mới, gửi trong header "signature"
+    @Value("${bank-webhook.signature:}")
+    private String bankWebhookSignature;
+
     // Pattern: DH + 14 chữ số (yyyyMMddHHmmss) + 4 ký tự (UUID) - không dùng dấu gạch vì ngân hàng hay xóa
     private static final Pattern ORDER_CODE_PATTERN = Pattern.compile("(DH\\d{14}[A-Z0-9]{4})", Pattern.CASE_INSENSITIVE);
 
@@ -38,8 +43,54 @@ public class WebhookService {
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             return false;
         }
-        String token = authHeader.substring(7);
-        return web2mProperties.getToken().equals(token);
+        String configured = web2mProperties.getToken();
+        // Chưa cấu hình WEB2M_TOKEN → từ chối mọi webhook (tránh "Bearer " rỗng vượt qua kiểm tra)
+        if (configured == null || configured.isBlank()) {
+            return false;
+        }
+        String token = authHeader.substring(7).trim();
+        return java.security.MessageDigest.isEqual(
+            configured.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+            token.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Kiểm tra header "signature" của dịch vụ báo giao dịch ngân hàng (so sánh thời gian hằng).
+     * Chưa cấu hình BANK_WEBHOOK_SIGNATURE → từ chối mọi request.
+     */
+    public boolean validateSignature(String signature) {
+        if (bankWebhookSignature == null || bankWebhookSignature.isBlank() || signature == null) {
+            return false;
+        }
+        return java.security.MessageDigest.isEqual(
+            bankWebhookSignature.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+            signature.trim().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Xử lý webhook dạng {"status":"success","transactions":[{transactionID, amount, description, type, ...}]}.
+     * Mỗi giao dịch dùng chung quy tắc xác nhận với Web2M.
+     */
+    @Transactional
+    @SuppressWarnings("unchecked")
+    public void processBankWebhook(Map<String, Object> payload) {
+        Object status = payload.get("status");
+        boolean ok = Boolean.TRUE.equals(status)
+            || (status instanceof String s && "success".equalsIgnoreCase(s.trim()));
+        if (!ok) {
+            log.warn("Bank webhook payload has status={}, skipping", status);
+            return;
+        }
+        Object list = payload.get("transactions");
+        if (!(list instanceof List<?> transactions) || transactions.isEmpty()) {
+            log.info("No transactions in bank webhook payload");
+            return;
+        }
+        for (Object tx : transactions) {
+            if (tx instanceof Map<?, ?> m) {
+                processTransaction((Map<String, Object>) m);
+            }
+        }
     }
 
     /**
@@ -75,7 +126,7 @@ public class WebhookService {
         String description = (String) tx.get("description");
         String amountStr = String.valueOf(tx.get("amount"));
         String transactionId = String.valueOf(tx.get("transactionID"));
-        String web2mId = String.valueOf(tx.get("id"));
+        String web2mId = String.valueOf(tx.containsKey("id") ? tx.get("id") : tx.get("transactionID"));
 
         if (description == null || description.isBlank()) {
             log.warn("Transaction {} has empty description, skipping", web2mId);
@@ -102,7 +153,12 @@ public class WebhookService {
 
         // Only process orders that are waiting for payment
         if (order.getStatus() != OrderStatus.PENDING_PAYMENT) {
-            log.info("Order {} is not in PENDING_PAYMENT status (current: {}), skipping", orderCode, order.getStatus());
+            if (order.getStatus() == OrderStatus.CANCELLED) {
+                // Tiền về sau khi đơn đã hủy (khách hủy / quá hạn thanh toán) → cửa hàng phải hoàn tiền thủ công
+                log.warn("CẦN HOÀN TIỀN: nhận {}đ (giao dịch {}) cho đơn {} đã hủy", amountStr, transactionId, orderCode);
+            } else {
+                log.info("Order {} is not in PENDING_PAYMENT status (current: {}), skipping", orderCode, order.getStatus());
+            }
             return;
         }
 
