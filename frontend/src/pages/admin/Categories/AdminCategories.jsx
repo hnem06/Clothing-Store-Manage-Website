@@ -3,6 +3,8 @@ import { Table, Tag, Button, Modal, Form, Input, Select, message, Space, Popconf
 import { PlusOutlined, EditOutlined, DeleteOutlined, UploadOutlined } from '@ant-design/icons';
 import { getCategories, getFlatCategories, createCategory, updateCategory, deleteCategory } from '../../../api/categoryApi';
 import { getImageUrl } from '../../../utils/helpers';
+import { useAdminSearch, matchesKeyword } from '../../../utils/adminSearch';
+import AdminSearchInput from '../../../components/admin/AdminSearchInput';
 
 export default function AdminCategories() {
   const [categories, setCategories] = useState([]);
@@ -13,6 +15,7 @@ export default function AdminCategories() {
   const [imageFile, setImageFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
   const [form] = Form.useForm();
+  const { text, setText, keyword } = useAdminSearch(200);
 
   const fetchCategories = async () => {
     setLoading(true);
@@ -75,6 +78,11 @@ export default function AdminCategories() {
     }
   };
 
+  const childrenOf = (record) => (record.children || []).map(c => (typeof c === 'string'
+    ? flatCategories.find(fc => c.includes(`id=${fc.id}`)) || { id: c, name: c }
+    : c));
+  const hit = (c) => matchesKeyword(keyword, c.name, c.slug, c.description);
+
   const handleImageChange = (info) => {
     const file = info.file?.originFileObj || info.file;
     if (file) {
@@ -105,9 +113,7 @@ export default function AdminCategories() {
         )
       }
     ];
-    const childData = record.children.map(c => (typeof c === 'string'
-      ? flatCategories.find(fc => c.includes(`id=${fc.id}`)) || { id: c, name: c }
-      : c));
+    const childData = childrenOf(record).filter(c => !keyword || record._parentMatched || hit(c));
     return (
       <Table columns={childColumns} dataSource={childData} pagination={false} rowKey="id"
         size="small" style={{ marginLeft: 24 }} />
@@ -131,7 +137,8 @@ export default function AdminCategories() {
       title: 'Hành động', key: 'actions', render: (_, cat) => (
         <Space>
           <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(cat)}>Sửa</Button>
-          <Popconfirm title="Xóa danh mục cha này và toàn bộ mục con?" onConfirm={() => handleDelete(cat.id)} okText="Xóa" cancelText="Hủy">
+          <Popconfirm title="Xóa danh mục này?" description="Chỉ xóa được khi danh mục không còn sản phẩm đang bán và không còn danh mục con."
+            onConfirm={() => handleDelete(cat.id)} okText="Xóa" cancelText="Hủy">
             <Button size="small" danger icon={<DeleteOutlined />}>Xóa</Button>
           </Popconfirm>
         </Space>
@@ -139,23 +146,36 @@ export default function AdminCategories() {
     }
   ];
 
+  // Lọc cây danh mục: giữ danh mục cha nếu chính nó khớp hoặc có danh mục con khớp
+  const shown = categories
+    .map(c => ({ ...c, _parentMatched: hit(c) }))
+    .filter(c => !keyword || c._parentMatched || childrenOf(c).some(hit));
+
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
-        <h1 style={{ fontSize: '1.5rem', fontWeight: 700 }}>Quản Lý Danh Mục</h1>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24, flexWrap: 'wrap', gap: 12 }}>
+        <h1 style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0, whiteSpace: 'nowrap' }}>Quản Lý Danh Mục</h1>
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+        <AdminSearchInput value={text} onChange={setText} placeholder="Tên, slug, mô tả danh mục..." />
         <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}
           style={{ background: 'linear-gradient(135deg, #000000, #4c4546)', border: 'none', borderRadius: 8 }}>
           Thêm danh mục
         </Button>
+        </div>
       </div>
 
       <Table
         columns={columns}
-        dataSource={categories}
+        dataSource={shown}
         rowKey="id"
         loading={loading}
         pagination={false}
-        expandable={{ expandedRowRender, rowExpandable: r => r.children && r.children.length > 0 }}
+        locale={{ emptyText: keyword ? `Không có danh mục nào khớp “${keyword}”` : 'Chưa có danh mục' }}
+        expandable={{
+          expandedRowRender, rowExpandable: r => r.children && r.children.length > 0,
+          // đang tìm → tự mở các danh mục cha có danh mục con khớp
+          ...(keyword ? { expandedRowKeys: shown.filter(c => childrenOf(c).some(hit)).map(c => c.id) } : {}),
+        }}
         style={{ background: 'white', borderRadius: 12 }}
       />
 

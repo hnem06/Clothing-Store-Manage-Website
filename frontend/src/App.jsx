@@ -22,6 +22,13 @@ import AdminOrders from './pages/admin/Orders/AdminOrders';
 import AdminCategories from './pages/admin/Categories/AdminCategories';
 import AdminUsers from './pages/admin/Users/AdminUsers';
 
+// Trang chỉ dành cho ADMIN trong khu quản trị: STAFF được chuyển sang trang Đơn hàng
+function AdminOnly({ children }) {
+  const { user } = useAuth();
+  if (user?.role !== 'ADMIN') return <Navigate to="/admin/orders" replace />;
+  return children;
+}
+
 function ProtectedRoute({ children, adminOnly = false }) {
   const { user, loading } = useAuth();
   if (loading) return <div style={{ display: 'flex', justifyContent: 'center', padding: 100 }}><Spin size="large" /></div>;
@@ -72,13 +79,13 @@ export default function App() {
         <Route path="/wishlist" element={<ProtectedRoute><Wishlist /></ProtectedRoute>} />
       </Route>
       <Route path="/admin" element={<ProtectedRoute adminOnly><AdminLayout /></ProtectedRoute>}>
-        <Route index element={<Dashboard />} />
+        <Route index element={<AdminOnly><Dashboard /></AdminOnly>} />
         <Route path="products" element={<AdminProducts />} />
         <Route path="categories" element={<AdminCategories />} />
         <Route path="orders" element={<AdminOrders />} />
-        <Route path="users" element={<AdminUsers />} />
-        <Route path="settings" element={<AdminSettings />} />
-        <Route path="promotions" element={<AdminPromotions />} />
+        <Route path="users" element={<AdminOnly><AdminUsers /></AdminOnly>} />
+        <Route path="settings" element={<AdminOnly><AdminSettings /></AdminOnly>} />
+        <Route path="promotions" element={<AdminOnly><AdminPromotions /></AdminOnly>} />
         <Route path="reviews" element={<AdminReviews />} />
         <Route path="inventory" element={<AdminInventory />} />
       </Route>

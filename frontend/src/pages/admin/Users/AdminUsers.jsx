@@ -1,7 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
-import { Table, Tag, Button, Avatar, message, Input, Space, Tooltip, Modal } from 'antd';
-import { UserOutlined, LockOutlined, UnlockOutlined, SearchOutlined } from '@ant-design/icons';
+import { Table, Tag, Button, Avatar, message, Input, Space, Tooltip, Modal, Select } from 'antd';
+import { UserOutlined, LockOutlined, UnlockOutlined } from '@ant-design/icons';
 import { getUsers, toggleUserActive } from '../../../api/userApi';
+import { useAdminSearch } from '../../../utils/adminSearch';
+import AdminSearchInput from '../../../components/admin/AdminSearchInput';
 
 const roleColor = { ADMIN: 'red', STAFF: 'blue', CUSTOMER: 'green' };
 const roleLabel = { ADMIN: '🛡️ Admin', STAFF: '👔 Nhân viên', CUSTOMER: 'Khách hàng' };
@@ -9,25 +11,31 @@ const roleLabel = { ADMIN: '🛡️ Admin', STAFF: '👔 Nhân viên', CUSTOMER:
 export default function AdminUsers() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
+  const { text, setText, keyword } = useAdminSearch();
+  const [role, setRole] = useState(undefined);
   const [page, setPage] = useState(0);
   const [total, setTotal] = useState(0);
   const [lockModal, setLockModal] = useState({ open: false, userId: null, userName: '' });
   const [lockReason, setLockReason] = useState('');
   const [locking, setLocking] = useState(false);
 
+  const reqId = useRef(0);  // chỉ nhận kết quả của lần tìm mới nhất (tránh kết quả cũ về sau đè lên)
   const fetchUsers = async (p = 0) => {
+    const id = ++reqId.current;
     setLoading(true);
     try {
-      const res = await getUsers({ page: p, size: 15 });
-      setUsers(res.data.data);
-      setTotal(res.data.data.length);
+      // Tìm phía server → tìm được trên TOÀN BỘ người dùng, không chỉ trang đang xem
+      const res = await getUsers({ page: p, size: 15, keyword: keyword || undefined, role });
+      if (id !== reqId.current) return;
+      setUsers(res.data.data.content);
+      setTotal(res.data.data.totalElements);
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => { fetchUsers(page); }, [page]);
+  useEffect(() => { setPage(0); }, [keyword, role]);
+  useEffect(() => { fetchUsers(page); }, [page, keyword, role]);
 
   const handleToggle = async (id, currentActive, userName) => {
     if (currentActive) {
@@ -64,11 +72,6 @@ export default function AdminUsers() {
     }
   };
 
-  const filtered = users.filter(u =>
-    u.fullName?.toLowerCase().includes(search.toLowerCase()) ||
-    u.email?.toLowerCase().includes(search.toLowerCase()) ||
-    u.phone?.includes(search)
-  );
 
   const columns = [
     {
@@ -121,28 +124,18 @@ export default function AdminUsers() {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
-        <h1 style={{ fontSize: '1.5rem', fontWeight: 700 }}>Quản Lý Người Dùng</h1>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24, flexWrap: 'wrap', gap: 12 }}>
+        <h1 style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0, whiteSpace: 'nowrap' }}>Quản Lý Người Dùng</h1>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-          <Space>
-            <Tag color="red">Admin: {users.filter(u => u.role === 'ADMIN').length}</Tag>
-            <Tag color="blue">Nhân viên: {users.filter(u => u.role === 'STAFF').length}</Tag>
-            <Tag color="green">Khách hàng: {users.filter(u => u.role === 'CUSTOMER').length}</Tag>
-          </Space>
-          <Input
-            prefix={<SearchOutlined />}
-            placeholder="Tìm theo tên, email, SĐT..."
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            style={{ width: 260, borderRadius: 8 }}
-            allowClear
-          />
+          <AdminSearchInput value={text} onChange={setText} placeholder="Tìm theo tên, email, SĐT..." />
+          <Select placeholder="Vai trò" value={role} onChange={setRole} allowClear style={{ width: 160 }}
+            options={Object.entries(roleLabel).map(([value, label]) => ({ value, label }))} />
         </div>
       </div>
 
       <Table
         columns={columns}
-        dataSource={filtered}
+        dataSource={users}
         rowKey="id"
         loading={loading}
         style={{ background: 'white', borderRadius: 12 }}
@@ -153,6 +146,7 @@ export default function AdminUsers() {
           onChange: p => setPage(p - 1),
           showTotal: (t) => `Tổng ${t} người dùng`
         }}
+        locale={{ emptyText: keyword ? `Không có người dùng nào khớp “${keyword}”` : 'Chưa có người dùng' }}
       />
 
       <Modal

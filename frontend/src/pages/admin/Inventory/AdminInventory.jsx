@@ -1,8 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Table, Button, Tag, Space, message, Modal, Form, Input, InputNumber, Select, Tabs } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { getInventoryLogs, getLowStock, createInventoryLog } from '../../../api/inventoryApi';
 import dayjs from 'dayjs';
+import { useAdminSearch, matchesKeyword } from '../../../utils/adminSearch';
+import AdminSearchInput from '../../../components/admin/AdminSearchInput';
 
 const { TabPane } = Tabs;
 
@@ -19,14 +21,19 @@ export default function AdminInventory() {
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(0);
   const [total, setTotal] = useState(0);
+  const { text, setText, keyword } = useAdminSearch();
+  const [type, setType] = useState(undefined);
   const [modalOpen, setModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [form] = Form.useForm();
 
+  const reqId = useRef(0);  // chỉ nhận kết quả của lần tìm mới nhất
   const fetchLogs = () => {
+    const id = ++reqId.current;
     setLoading(true);
-    getInventoryLogs(page, 20)
+    getInventoryLogs({ page, size: 20, keyword: keyword || undefined, type })
       .then(r => {
+        if (id !== reqId.current) return;
         const data = r.data.data;
         setLogs(data.content || []);
         setTotal(data.totalElements || 0);
@@ -41,7 +48,9 @@ export default function AdminInventory() {
       .catch(() => { });
   };
 
-  useEffect(() => { fetchLogs(); }, [page]);
+  useEffect(() => { setPage(0); }, [keyword, type]);
+  useEffect(() => { fetchLogs(); }, [page, keyword, type]);
+  const lowStockShown = lowStock.filter(r => matchesKeyword(keyword, r.productName, r.variantSku, r.color, r.size));
   useEffect(() => { fetchLowStock(); }, []);
 
   const handleSubmit = async (values) => {
@@ -100,11 +109,16 @@ export default function AdminInventory() {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
-        <h1 style={{ fontSize: '1.5rem', fontWeight: 700 }}>Quản Lý Kho Hàng</h1>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24, flexWrap: 'wrap', gap: 12 }}>
+        <h1 style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0, whiteSpace: 'nowrap' }}>Quản Lý Kho Hàng</h1>
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+        <AdminSearchInput value={text} onChange={setText} placeholder="SKU, tên sản phẩm, ghi chú (mã đơn)..." />
+        <Select placeholder="Loại phiếu" value={type} onChange={setType} allowClear style={{ width: 150 }}
+          options={Object.entries(TYPE_MAP).map(([value, v]) => ({ value, label: v.label }))} />
         <Button type="primary" icon={<PlusOutlined />} onClick={() => setModalOpen(true)} style={{ borderRadius: 8 }}>
           Ghi nhận kho
         </Button>
+        </div>
       </div>
 
       <Tabs defaultActiveKey="logs">
@@ -114,14 +128,15 @@ export default function AdminInventory() {
             dataSource={logs}
             rowKey="id"
             loading={loading}
-            pagination={{ current: page + 1, total, pageSize: 20, onChange: p => setPage(p - 1) }}
+            pagination={{ current: page + 1, total, pageSize: 20, onChange: p => setPage(p - 1), showTotal: t => `${t} phiếu kho` }}
+            locale={{ emptyText: keyword || type ? 'Không có phiếu kho nào khớp bộ lọc' : 'Chưa có phiếu kho' }}
             style={{ background: 'white', borderRadius: 12 }}
           />
         </TabPane>
-        <TabPane tab={`Sắp hết hàng (${lowStock.length})`} key="low-stock">
+        <TabPane tab={`Sắp hết hàng (${lowStockShown.length})`} key="low-stock">
           <Table
             columns={lowStockColumns}
-            dataSource={lowStock}
+            dataSource={lowStockShown}
             rowKey="variantId"
             style={{ background: 'white', borderRadius: 12 }}
             pagination={false}

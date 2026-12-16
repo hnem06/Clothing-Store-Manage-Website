@@ -1,5 +1,6 @@
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import { Layout, Menu } from 'antd';
+import { useAuth } from '../../context/AuthContext';
 import { DashboardOutlined, ShoppingOutlined, OrderedListOutlined, ArrowLeftOutlined, AppstoreOutlined, TeamOutlined, SettingOutlined, TagOutlined, StarOutlined, ContainerOutlined } from '@ant-design/icons';
 
 const { Sider, Content, Header } = Layout;
@@ -8,17 +9,23 @@ export default function AdminLayout() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const menuItems = [
-    { key: '/admin', icon: <DashboardOutlined />, label: 'Dashboard' },
+  const { isAdmin } = useAuth();
+
+  // adminOnly: các mục backend chỉ cho ADMIN (STAFF gọi sẽ bị 403) → ẩn với nhân viên
+  const allMenuItems = [
+    { key: '/admin', icon: <DashboardOutlined />, label: 'Dashboard', adminOnly: true },
     { key: '/admin/products', icon: <ShoppingOutlined />, label: 'Sản phẩm' },
     { key: '/admin/categories', icon: <AppstoreOutlined />, label: 'Danh mục' },
     { key: '/admin/orders', icon: <OrderedListOutlined />, label: 'Đơn hàng' },
-    { key: '/admin/promotions', icon: <TagOutlined />, label: 'Khuyến mãi' },
-    { key: '/admin/users', icon: <TeamOutlined />, label: 'Ngưởi dùng' },
+    { key: '/admin/promotions', icon: <TagOutlined />, label: 'Khuyến mãi', adminOnly: true },
+    { key: '/admin/users', icon: <TeamOutlined />, label: 'Người dùng', adminOnly: true },
     { key: '/admin/reviews', icon: <StarOutlined />, label: 'Đánh giá' },
     { key: '/admin/inventory', icon: <ContainerOutlined />, label: 'Kho hàng' },
-    { key: '/admin/settings', icon: <SettingOutlined />, label: 'Cấu hình' },
+    { key: '/admin/settings', icon: <SettingOutlined />, label: 'Cấu hình', adminOnly: true },
   ];
+  const menuItems = allMenuItems
+    .filter(item => isAdmin || !item.adminOnly)
+    .map(({ adminOnly, ...item }) => item);
 
   return (
     <Layout style={{ minHeight: '100vh' }}>

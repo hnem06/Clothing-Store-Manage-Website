@@ -1,9 +1,15 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Table, Tag, Select, Button, message, Modal } from 'antd';
 import { getAllOrders, updateOrderStatus } from '../../../api/orderApi';
 import { formatVND, getStatusColor, getStatusText, getImageUrl } from '../../../utils/helpers';
+import { useAdminSearch } from '../../../utils/adminSearch';
+import AdminSearchInput from '../../../components/admin/AdminSearchInput';
 
 const statusFlow = ['PENDING_PAYMENT', 'PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPING', 'DELIVERED'];
+// Khớp với máy trạng thái ở backend (OrderServiceImpl.ALLOWED_TRANSITIONS)
+const cancellableStatuses = ['PENDING_PAYMENT', 'PENDING', 'CONFIRMED', 'PROCESSING'];
+const returnableStatuses = ['SHIPPING', 'DELIVERED'];
+const allStatuses = [...statusFlow, 'CANCELLED', 'RETURNED'];
 
 export default function AdminOrders() {
   const [orders, setOrders] = useState([]);
@@ -11,15 +17,19 @@ export default function AdminOrders() {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
   const [filterStatus, setFilterStatus] = useState(undefined);
+  const { text, setText, keyword } = useAdminSearch();
 
+  const reqId = useRef(0);  // chỉ nhận kết quả của lần tìm mới nhất
   const fetchOrders = () => {
+    const id = ++reqId.current;
     setLoading(true);
-    getAllOrders({ page, size: 10, status: filterStatus })
-      .then(r => { setOrders(r.data.data.content); setTotal(r.data.data.totalElements); })
+    getAllOrders({ page, size: 10, status: filterStatus, keyword: keyword || undefined })
+      .then(r => { if (id !== reqId.current) return; setOrders(r.data.data.content); setTotal(r.data.data.totalElements); })
       .finally(() => setLoading(false));
   };
 
-  useEffect(() => { fetchOrders(); }, [page, filterStatus]);
+  useEffect(() => { setPage(0); }, [keyword]);
+  useEffect(() => { fetchOrders(); }, [page, filterStatus, keyword]);
 
   const handleUpdateStatus = (id, status) => {
     Modal.confirm({
@@ -29,13 +39,14 @@ export default function AdminOrders() {
           await updateOrderStatus(id, status);
           message.success('Cập nhật thành công');
           fetchOrders();
-        } catch (e) { message.error('Lỗi cập nhật'); }
+        } catch (e) { message.error(e.response?.data?.message || 'Lỗi cập nhật'); }
       }
     });
   };
 
   const columns = [
     { title: 'Mã ĐH', dataIndex: 'orderCode', render: v => <span style={{ fontWeight: 600 }}>{v}</span> },
+    { title: 'Người nhận', key: 'receiver', render: (_, r) => <div><div>{r.receiverName}</div><div style={{ fontSize: '0.8rem', color: '#636E72' }}>{r.receiverPhone}</div></div> },
     { title: 'Khách hàng', key: 'customer', render: (_, r) => <div><div style={{ fontWeight: 500 }}>{r.customerName}</div><div style={{ fontSize: '0.8rem', color: '#636E72' }}>{r.customerEmail}</div></div> },
     { title: 'Tổng tiền', dataIndex: 'totalAmount', render: v => <span style={{ fontWeight: 600, color: '#000000' }}>{formatVND(v)}</span> },
     { title: 'Trạng thái', dataIndex: 'status', render: v => <Tag color={getStatusColor(v)}>{getStatusText(v)}</Tag> },
@@ -53,25 +64,44 @@ export default function AdminOrders() {
       title: 'Hành động', key: 'actions', render: (_, r) => {
         const currentIdx = statusFlow.indexOf(r.status);
         const nextStatus = currentIdx >= 0 && currentIdx < statusFlow.length - 1 ? statusFlow[currentIdx + 1] : null;
-        return nextStatus ? (
-          <Button size="small" type="primary" onClick={() => handleUpdateStatus(r.id, nextStatus)}
-            style={{ borderRadius: 6 }}>→ {getStatusText(nextStatus)}</Button>
-        ) : r.status === 'DELIVERED' ? <Tag color="green">✅ Hoàn thành</Tag> : '-';
+        return (
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {nextStatus && (
+              <Button size="small" type="primary" onClick={() => handleUpdateStatus(r.id, nextStatus)}
+                style={{ borderRadius: 6 }}>→ {getStatusText(nextStatus)}</Button>
+            )}
+            {r.status === 'DELIVERED' && <Tag color="green">✅ Hoàn thành</Tag>}
+            {cancellableStatuses.includes(r.status) && (
+              <Button size="small" danger onClick={() => handleUpdateStatus(r.id, 'CANCELLED')}
+                style={{ borderRadius: 6 }}>Hủy đơn</Button>
+            )}
+            {returnableStatuses.includes(r.status) && (
+              <Button size="small" danger onClick={() => handleUpdateStatus(r.id, 'RETURNED')}
+                style={{ borderRadius: 6 }}>Trả hàng</Button>
+            )}
+            {(r.status === 'CANCELLED' || r.status === 'RETURNED') && '-'}
+          </div>
+        );
       }
     }
   ];
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
-        <h1 style={{ fontSize: '1.5rem', fontWeight: 700 }}>Quản Lý Đơn Hàng</h1>
-        <Select placeholder="Lọc trạng thái" value={filterStatus} onChange={v => { setFilterStatus(v); setPage(0); }}
-          allowClear style={{ width: 180 }}
-          options={statusFlow.map(s => ({ value: s, label: getStatusText(s) }))} />
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24, flexWrap: 'wrap', gap: 12 }}>
+        <h1 style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0, whiteSpace: 'nowrap' }}>Quản Lý Đơn Hàng</h1>
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+          <AdminSearchInput value={text} onChange={setText} width={320}
+            placeholder="Mã đơn, tên / SĐT người nhận, email khách..." />
+          <Select placeholder="Lọc trạng thái" value={filterStatus} onChange={v => { setFilterStatus(v); setPage(0); }}
+            allowClear style={{ width: 180 }}
+            options={allStatuses.map(s => ({ value: s, label: getStatusText(s) }))} />
+        </div>
       </div>
 
       <Table columns={columns} dataSource={orders} rowKey="id" loading={loading}
-        pagination={{ current: page + 1, total, pageSize: 10, onChange: p => setPage(p - 1) }}
+        pagination={{ current: page + 1, total, pageSize: 10, onChange: p => setPage(p - 1), showTotal: t => `${t} đơn hàng` }}
+        locale={{ emptyText: keyword ? `Không có đơn nào khớp “${keyword}”` : 'Chưa có đơn hàng' }}
         style={{ background: 'white', borderRadius: 12 }}
         expandable={{
           expandedRowRender: (record) => (

@@ -1,9 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Table, Button, Tag, Space, message, Modal, Form, Input, Select, InputNumber, Upload } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined, UploadOutlined, MinusCircleOutlined, HolderOutlined, CloseOutlined } from '@ant-design/icons';
 import { getProducts, getProductById, createProduct, updateProduct, deleteProduct, uploadProductImages } from '../../../api/productApi';
 import { getFlatCategories } from '../../../api/categoryApi';
 import { formatVND, getImageUrl } from '../../../utils/helpers';
+import { useAdminSearch } from '../../../utils/adminSearch';
+import AdminSearchInput from '../../../components/admin/AdminSearchInput';
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, horizontalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -211,6 +213,8 @@ export default function AdminProducts() {
   const [loading, setLoading] = useState(true);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
+  const { text, setText, keyword } = useAdminSearch();
+  const [filterCategory, setFilterCategory] = useState(undefined);
   const [modalOpen, setModalOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [fileList, setFileList] = useState([]);
@@ -225,14 +229,18 @@ export default function AdminProducts() {
     getFlatCategories().then(r => setCategories(r.data.data)).catch(() => { });
   }, []);
 
+  const reqId = useRef(0);  // chỉ nhận kết quả của lần tìm mới nhất
   const fetchProducts = () => {
+    const id = ++reqId.current;
     setLoading(true);
-    getProducts({ page, size: 10 })
-      .then(r => { setProducts(r.data.data.content); setTotal(r.data.data.totalElements); })
+    // keyword khớp tên / thương hiệu / SKU biến thể; categoryId gồm cả danh mục con
+    getProducts({ page, size: 10, keyword: keyword || undefined, categoryId: filterCategory })
+      .then(r => { if (id !== reqId.current) return; setProducts(r.data.data.content); setTotal(r.data.data.totalElements); })
       .finally(() => setLoading(false));
   };
 
-  useEffect(() => { fetchProducts(); }, [page]);
+  useEffect(() => { setPage(0); }, [keyword, filterCategory]);
+  useEffect(() => { fetchProducts(); }, [page, keyword, filterCategory]);
 
   // Open modal for creating new product
   const openCreateModal = () => {
@@ -400,15 +408,22 @@ export default function AdminProducts() {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
-        <h1 style={{ fontSize: '1.5rem', fontWeight: 700 }}>Quản Lý Sản Phẩm</h1>
-        <Button type="primary" icon={<PlusOutlined />} onClick={openCreateModal} style={{ borderRadius: 8 }}>
-          Thêm sản phẩm
-        </Button>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24, flexWrap: 'wrap', gap: 12 }}>
+        <h1 style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0, whiteSpace: 'nowrap' }}>Quản Lý Sản Phẩm</h1>
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+          <AdminSearchInput value={text} onChange={setText} placeholder="Tên, thương hiệu hoặc SKU..." />
+          <Select placeholder="Danh mục" value={filterCategory} onChange={setFilterCategory} allowClear showSearch
+            optionFilterProp="label" style={{ width: 200 }}
+            options={categories.map(c => ({ value: c.id, label: c.name }))} />
+          <Button type="primary" icon={<PlusOutlined />} onClick={openCreateModal} style={{ borderRadius: 8 }}>
+            Thêm sản phẩm
+          </Button>
+        </div>
       </div>
 
       <Table columns={columns} dataSource={products} rowKey="id" loading={loading}
-        pagination={{ current: page + 1, total, pageSize: 10, onChange: p => setPage(p - 1) }}
+        pagination={{ current: page + 1, total, pageSize: 10, onChange: p => setPage(p - 1), showTotal: t => `${t} sản phẩm` }}
+        locale={{ emptyText: keyword || filterCategory ? 'Không có sản phẩm nào khớp bộ lọc' : 'Chưa có sản phẩm' }}
         style={{ background: 'white', borderRadius: 12 }} />
 
       <Modal title={editingProduct ? 'Chỉnh sửa sản phẩm' : 'Thêm sản phẩm'} open={modalOpen} onCancel={() => { setModalOpen(false); setEditingProduct(null); setExistingImageUrls([]); setFileList([]); }} footer={null} width={720}>
@@ -566,7 +581,7 @@ export default function AdminProducts() {
                           <InputNumber min={0} placeholder="50" style={{ width: '100%' }} addonBefore="SL" />
                         </Form.Item>
                       </div>
-                      <div style={{ display: 'flex', gap: 12 }}>
+                      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
                         <Form.Item
                           {...restField}
                           name={[name, 'color']}

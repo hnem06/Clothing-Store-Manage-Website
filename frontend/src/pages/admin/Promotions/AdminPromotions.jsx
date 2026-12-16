@@ -4,6 +4,25 @@ import { PlusOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons';
 import { getPromotions, createPromotion, updatePromotion, deletePromotion } from '../../../api/promotionApi';
 import { formatVND } from '../../../utils/helpers';
 import dayjs from 'dayjs';
+import { useAdminSearch, matchesKeyword } from '../../../utils/adminSearch';
+import AdminSearchInput from '../../../components/admin/AdminSearchInput';
+
+/** Trạng thái hiển thị của một mã tại thời điểm hiện tại. */
+const promoStatus = (r) => {
+  const now = dayjs();
+  if (!r.isActive) return 'OFF';
+  if (now.isAfter(dayjs(r.endDate))) return 'EXPIRED';
+  if (now.isBefore(dayjs(r.startDate))) return 'UPCOMING';
+  if (r.usageLimit && r.usedCount >= r.usageLimit) return 'USED_UP';
+  return 'RUNNING';
+};
+const PROMO_STATUS = {
+  RUNNING: { label: 'Đang hoạt động', color: 'green' },
+  UPCOMING: { label: 'Chưa bắt đầu', color: 'blue' },
+  USED_UP: { label: 'Hết lượt dùng', color: 'purple' },
+  EXPIRED: { label: 'Đã hết hạn', color: 'orange' },
+  OFF: { label: 'Đã tắt', color: 'red' },
+};
 
 const { RangePicker } = DatePicker;
 
@@ -14,6 +33,8 @@ export default function AdminPromotions() {
   const [submitting, setSubmitting] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form] = Form.useForm();
+  const { text, setText, keyword } = useAdminSearch(200);
+  const [status, setStatus] = useState(undefined);
 
   const fetchPromotions = () => {
     setLoading(true);
@@ -121,14 +142,9 @@ export default function AdminPromotions() {
       )
     },
     {
-      title: 'Trạng thái', dataIndex: 'isActive', render: (v, r) => {
-        const now = dayjs();
-        const started = now.isAfter(dayjs(r.startDate));
-        const ended = now.isAfter(dayjs(r.endDate));
-        if (!v) return <Tag color="red">Đã tắt</Tag>;
-        if (ended) return <Tag color="orange">Đã hết hạn</Tag>;
-        if (!started) return <Tag color="blue">Chưa bắt đầu</Tag>;
-        return <Tag color="green">Đang hoạt động</Tag>;
+      title: 'Trạng thái', dataIndex: 'isActive', render: (_, r) => {
+        const s = PROMO_STATUS[promoStatus(r)];
+        return <Tag color={s.color}>{s.label}</Tag>;
       }
     },
     {
@@ -143,14 +159,22 @@ export default function AdminPromotions() {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
-        <h1 style={{ fontSize: '1.5rem', fontWeight: 700 }}>Quản Lý Khuyến Mãi</h1>
-        <Button type="primary" icon={<PlusOutlined />} onClick={openCreateModal} style={{ borderRadius: 8 }}>
-          Thêm khuyến mãi
-        </Button>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24, flexWrap: 'wrap', gap: 12 }}>
+        <h1 style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0, whiteSpace: 'nowrap' }}>Quản Lý Khuyến Mãi</h1>
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+          <AdminSearchInput value={text} onChange={setText} placeholder="Mã hoặc tên khuyến mãi..." />
+          <Select placeholder="Trạng thái" value={status} onChange={setStatus} allowClear style={{ width: 170 }}
+            options={Object.entries(PROMO_STATUS).map(([value, v]) => ({ value, label: v.label }))} />
+          <Button type="primary" icon={<PlusOutlined />} onClick={openCreateModal} style={{ borderRadius: 8 }}>
+            Thêm khuyến mãi
+          </Button>
+        </div>
       </div>
 
-      <Table columns={columns} dataSource={promotions} rowKey="id" loading={loading}
+      <Table columns={columns} rowKey="id" loading={loading}
+        dataSource={promotions.filter(p => matchesKeyword(keyword, p.code, p.name, p.description)
+          && (!status || promoStatus(p) === status))}
+        locale={{ emptyText: keyword || status ? 'Không có mã nào khớp bộ lọc' : 'Chưa có khuyến mãi' }}
         style={{ background: 'white', borderRadius: 12 }} />
 
       <Modal

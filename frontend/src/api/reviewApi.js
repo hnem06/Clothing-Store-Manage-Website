@@ -2,8 +2,8 @@ import API from './axiosClient';
 
 export const getProductReviews = (productId, page = 0, size = 10) =>
   API.get(`/reviews/product/${productId}?page=${page}&size=${size}`);
-export const getAllReviews = (page = 0, size = 20) =>
-  API.get(`/reviews/admin/all?page=${page}&size=${size}`);
+export const getAllReviews = (params = {}) =>
+  API.get('/reviews/admin/all', { params: { page: 0, size: 20, ...params } });
 export const createReview = (productId, data) =>
   API.post(`/reviews/product/${productId}`, data);
 export const canReview = (productId) =>
