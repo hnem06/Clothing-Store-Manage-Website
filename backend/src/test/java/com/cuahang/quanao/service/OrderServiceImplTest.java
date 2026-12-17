@@ -1,6 +1,6 @@
 package com.cuahang.quanao.service;
 
-import com.cuahang.quanao.config.Web2mProperties;
+import com.cuahang.quanao.config.PaymentProperties;
 import com.cuahang.quanao.dto.request.OrderRequest;
 import com.cuahang.quanao.dto.response.OrderResponse;
 import com.cuahang.quanao.entity.*;
@@ -44,7 +44,7 @@ class OrderServiceImplTest {
     @Mock CartItemRepository cartItemRepository;
     @Mock PromotionRepository promotionRepository;
     @Mock UserRepository userRepository;
-    @Mock Web2mProperties web2mProperties;
+    @Mock PaymentProperties paymentProperties;
     @Mock InventoryLogRepository inventoryLogRepository;
 
     @InjectMocks OrderServiceImpl orderService;

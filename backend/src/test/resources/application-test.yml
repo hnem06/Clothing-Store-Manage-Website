@@ -20,13 +20,14 @@ app:
   upload:
     dir: ./target/test-uploads
 
-web2m:
-  token: test-webhook-token
+payment:
   bank:
     name: ACB
     bin: "970416"
     account-number: "000000000"
     account-name: TEST ACCOUNT
+  webhook:
+    token: test-webhook-token
 
 logging:
   level:

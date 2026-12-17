@@ -12,7 +12,7 @@
 - [Kiến Trúc Backend](#kiến-trúc-backend-spring-boot)
 - [API Documentation (Swagger UI)](#api-documentation-swagger-ui)
 - [Frontend React](#frontend-react)
-- [Tích Hợp Thanh Toán](#tích-hợp-thanh-toán--web2m-webhook)
+- [Tích Hợp Thanh Toán](#tích-hợp-thanh-toán--webhook-ngân-hàng)
 - [Kiểm Thử](#kiểm-thử)
 - [Cấu Trúc Project](#cấu-trúc-project-tổng-quan)
 
@@ -32,7 +32,7 @@
 | **Chart** | Recharts | 2.x |
 | **HTTP Client** | Axios | 1.x |
 | **Routing** | React Router DOM | 7.x |
-| **Payment** | Web2M Webhook (VietQR) | — |
+| **Payment** | VietQR + webhook báo giao dịch ngân hàng | — |
 
 ---
 
@@ -107,12 +107,13 @@ UPLOAD_DIR=./uploads
 # CORS - danh sách URL frontend được phép truy cập
 CORS_ORIGINS=http://localhost:5173,http://localhost:3000
 
-# Web2M Payment (xem Bước 5)
-WEB2M_TOKEN=
-WEB2M_BANK_NAME=ACB
-WEB2M_BANK_BIN=970416
-WEB2M_BANK_ACCOUNT_NUMBER=
-WEB2M_BANK_ACCOUNT_NAME=
+# Thanh toán chuyển khoản (xem Bước 5)
+BANK_NAME=ACB
+BANK_BIN=970416
+BANK_ACCOUNT_NUMBER=
+BANK_ACCOUNT_NAME=
+BANK_WEBHOOK_SIGNATURE=
+BANK_WEBHOOK_TOKEN=
 ```
 
 ---
@@ -137,33 +138,36 @@ VITE_BACKEND_URL=http://localhost:8088
 
 ---
 
-### Bước 5 — Cấu hình Thanh Toán Web2M (Tuỳ chọn)
+### Bước 5 — Cấu hình Thanh Toán Chuyển Khoản (Tuỳ chọn)
 
 > Bỏ qua bước này nếu chỉ dùng thanh toán COD.
-> Chi phí : Từ 100.000đ / tháng
 
 Để kích hoạt thanh toán **chuyển khoản ngân hàng tự động**:
 
-1. Đăng ký tài khoản tại [web2m.com](https://web2m.com)
-2. Thêm tài khoản ngân hàng → lấy **API Token**
-3. Cấu hình webhook URL: `http://your-domain/api/webhook/web2m`
+1. Đăng ký một dịch vụ báo giao dịch ngân hàng (dịch vụ theo dõi tài khoản và gọi webhook khi có tiền vào), thêm tài khoản nhận tiền.
+2. Lấy **chữ ký API** (dịch vụ gửi trong header `signature`) hoặc **token** (gửi trong header `Authorization: Bearer …`).
+3. Cấu hình webhook URL: `https://your-domain/api/webhook/bank`
 4. Điền thông tin vào `backend/.env`:
 
 ```env
-WEB2M_TOKEN=your-api-token-from-web2m
-WEB2M_BANK_NAME=ACB
-WEB2M_BANK_BIN=970416
-WEB2M_BANK_ACCOUNT_NUMBER=1234567890
-WEB2M_BANK_ACCOUNT_NAME=NGUYEN VAN A
+BANK_NAME=MB
+BANK_BIN=970422
+BANK_ACCOUNT_NUMBER=1234567890
+BANK_ACCOUNT_NAME=NGUYEN VAN A
+BANK_WEBHOOK_SIGNATURE=chu-ky-lay-tu-dich-vu
+BANK_WEBHOOK_TOKEN=
 ```
 
-| Trường | Mô tả |
-|--------|--------|
-| `WEB2M_TOKEN` | API Token lấy từ web2m.com |
-| `WEB2M_BANK_NAME` | Tên ngân hàng (VD: `ACB`, `VCB`, `MB`) |
-| `WEB2M_BANK_BIN` | Mã BIN ngân hàng ([tra cứu tại đây](https://www.vietqr.io/danh-sach-ngan-hang)) |
-| `WEB2M_BANK_ACCOUNT_NUMBER` | Số tài khoản ngân hàng |
-| `WEB2M_BANK_ACCOUNT_NAME` | Tên chủ tài khoản (viết hoa, không dấu) |
+| Biến | Mô tả |
+|------|-------|
+| `BANK_NAME` | Tên ngân hàng (VD: `ACB`, `VCB`, `MB`) |
+| `BANK_BIN` | Mã BIN ngân hàng ([tra cứu tại đây](https://www.vietqr.io/danh-sach-ngan-hang)) |
+| `BANK_ACCOUNT_NUMBER` | Số tài khoản nhận tiền (in trên mã QR, phải trùng tài khoản dịch vụ đang theo dõi) |
+| `BANK_ACCOUNT_NAME` | Tên chủ tài khoản (viết hoa, không dấu) |
+| `BANK_WEBHOOK_SIGNATURE` | Chữ ký API, so với header `signature` |
+| `BANK_WEBHOOK_TOKEN` | Token, so với header `Authorization: Bearer …` (dùng khi dịch vụ xác thực kiểu Bearer) |
+
+Điền ít nhất một trong hai biến xác thực; để trống cả hai thì webhook từ chối mọi request (401).
 
 ---
 
@@ -333,7 +337,7 @@ backend/
 │   │   ├── CorsConfig.java                  ← CORS cho frontend
 │   │   ├── DataInitializer.java             ← Seed data (tài khoản mặc định)
 │   │   ├── OpenApiConfig.java               ← Swagger UI / OpenAPI config
-│   │   ├── Web2mProperties.java             ← Cấu hình webhook thanh toán
+│   │   ├── PaymentProperties.java           ← Tài khoản nhận tiền + xác thực webhook
 │   │   ├── WebMvcConfig.java                ← Static resource mapping (/uploads, /assets)
 │   │   └── SpaController.java               ← SPA routing cho ngrok (serve index.html)
 │   │
@@ -411,7 +415,7 @@ backend/
 │   │   ├── DashboardController.java         ← /api/dashboard
 │   │   ├── StoreSettingController.java      ← /api/store-settings
 │   │   ├── UploadController.java            ← /api/upload
-│   │   └── WebhookController.java           ← /api/webhook/bank, /api/webhook/web2m
+│   │   └── WebhookController.java           ← /api/webhook/bank
 │   │
 │   └── exception/
 │       ├── GlobalExceptionHandler.java
@@ -441,8 +445,7 @@ backend/
 | `/api/promotions` | PromotionController | Mã khuyến mãi, kiểm tra mã | Đăng nhập (kiểm tra mã) · ADMIN (CUD) |
 | `/api/reviews` | ReviewController | Đánh giá sản phẩm | Public (GET) · CUSTOMER (viết) · STAFF+ (duyệt/ẩn) |
 | `/api/wishlist` | WishlistController | Danh sách yêu thích | CUSTOMER |
-| `/api/webhook/bank` | WebhookController | Webhook dịch vụ báo giao dịch ngân hàng | Header `signature` |
-| `/api/webhook/web2m` | WebhookController | Webhook thanh toán Web2M | Bearer Token |
+| `/api/webhook/bank` | WebhookController | Webhook báo giao dịch ngân hàng | Header `signature` hoặc Bearer token |
 
 ### Phân Quyền
 
@@ -511,7 +514,7 @@ Project tích hợp **Swagger UI** (springdoc-openapi) để xem và test tất 
 | **Dashboard** | Thống kê doanh thu |
 | **Settings** | Cài đặt cửa hàng |
 | **Upload** | Upload hình ảnh sản phẩm |
-| **Webhook** | Webhook thanh toán Web2M |
+| **Webhook** | Webhook báo giao dịch ngân hàng |
 
 ---
 
@@ -597,7 +600,7 @@ frontend/
 
 ---
 
-## Tích Hợp Thanh Toán — Web2M Webhook
+## Tích Hợp Thanh Toán — Webhook Ngân Hàng
 
 Hệ thống hỗ trợ **2 phương thức thanh toán**:
 
@@ -613,15 +616,15 @@ sequenceDiagram
     participant U as Khách hàng
     participant FE as Frontend
     participant BE as Backend
-    participant W2M as Web2M
+    participant NH as Dịch vụ báo giao dịch ngân hàng
 
     U->>FE: Chọn "Chuyển khoản" & Đặt hàng
     FE->>BE: POST /api/orders (paymentMethod=BANK_TRANSFER)
     BE->>FE: Order (PENDING_PAYMENT + bankInfo + QR)
     FE->>U: Hiển thị QR VietQR + thông tin chuyển khoản
     Note over U: Khách chuyển khoản qua app ngân hàng
-    W2M->>BE: POST /api/webhook/web2m (Bearer Token)
-    BE->>BE: Xác thực token → match mã đơn → kiểm tra số tiền
+    NH->>BE: POST /api/webhook/bank (header signature)
+    BE->>BE: Xác thực chữ ký → match mã đơn → kiểm tra số tiền
     BE->>BE: Payment → COMPLETED, Order → PENDING
     FE->>BE: Polling GET /api/orders/{id} mỗi 5s
     BE->>FE: payment.status = COMPLETED
@@ -632,18 +635,18 @@ sequenceDiagram
 
 1. **Tạo đơn** — Khi khách chọn chuyển khoản, đơn hàng được tạo với `PENDING_PAYMENT` và `payment.status = PENDING`
 2. **Hiển thị QR** — Frontend sinh mã QR VietQR với số tiền + nội dung chuyển khoản = mã đơn hàng (VD: `DH-20260502-001`)
-3. **Webhook** — Khi tiền về tài khoản, Web2M gửi POST đến `/api/webhook/web2m`. Backend xác thực Bearer Token, tìm mã đơn trong nội dung giao dịch, kiểm tra số tiền → cập nhật trạng thái
+3. **Webhook** — Khi tiền về tài khoản, dịch vụ báo giao dịch gửi POST đến `/api/webhook/bank`. Backend xác thực chữ ký (hoặc token), tìm mã đơn trong nội dung giao dịch, kiểm tra số tiền → cập nhật trạng thái
 4. **Polling** — Frontend tự polling trạng thái mỗi 5 giây. Khi phát hiện thanh toán thành công → hiển thị thông báo
 5. **Đổi phương thức** — Khách có thể chuyển từ chuyển khoản sang COD khi đơn đang ở `PENDING_PAYMENT`
 
-### Webhook dịch vụ báo giao dịch ngân hàng (thay cho Web2M)
+### Webhook báo giao dịch ngân hàng
 
-Ngoài Web2M, backend nhận webhook của dịch vụ báo giao dịch ngân hàng tại `POST /api/webhook/bank`:
+Backend nhận webhook tại một địa chỉ duy nhất `POST /api/webhook/bank`:
 
-- Xác thực bằng header `signature` = giá trị `BANK_WEBHOOK_SIGNATURE` trong `backend/.env` (so sánh thời gian hằng; chưa cấu hình thì từ chối mọi request, trả 401).
-- Body: `{"status":"success","transactions":[{"transactionID","amount","description","transactionDate","type"}]}`; trả HTTP 200 `{"status":true,"msg":"OK"}` khi đã nhận.
-- Mỗi giao dịch dùng chung quy tắc xác nhận với Web2M: tiền vào (`IN`), nội dung có mã đơn, đơn đang `PENDING_PAYMENT`, đủ số tiền. Gửi lại cùng giao dịch không xác nhận lần hai.
-- Chạy trên máy cá nhân: dùng `python3 ../result/MoWebhookCongKhai.py` (thư mục BTL) để mở URL công khai qua ngrok chỉ cho đường dẫn webhook, rồi nhập URL đó vào trang cấu hình của dịch vụ.
+- Xác thực bằng header `signature` = `BANK_WEBHOOK_SIGNATURE`, hoặc `Authorization: Bearer <token>` = `BANK_WEBHOOK_TOKEN` (so sánh thời gian hằng). Không khớp, hoặc chưa cấu hình, thì trả 401.
+- Body: `{"status":"success","transactions":[{"transactionID","amount","description","transactionDate","type"}]}`. Cũng nhận `"status":true` và danh sách tên `"data"`. Đã xác thực thì trả HTTP 200 `{"status":true,"msg":"OK"}`.
+- Quy tắc xác nhận: tiền vào (`IN`), nội dung có mã đơn, đơn đang `PENDING_PAYMENT`, đủ số tiền. Gửi lại cùng giao dịch không xác nhận lần hai. Tiền về sau khi đơn đã hủy thì ghi cảnh báo "CẦN HOÀN TIỀN".
+- Chạy trên máy cá nhân: `start-public.sh.command` mở ngrok cho cả website và in sẵn URL webhook; hoặc dùng `python3 ../result/MoWebhookCongKhai.py` (thư mục BTL). Nhập URL đó vào trang cấu hình của dịch vụ.
 
 ---
 
@@ -662,10 +665,10 @@ cd backend
 | Unit (JUnit 5 + Mockito) | `OrderServiceImplTest` | Đặt hàng, tính tiền/phí ship/khuyến mãi, hủy đơn, máy trạng thái, hoàn kho/hoàn tiền, phân quyền xem đơn |
 | | `PromotionServiceImplTest` | Kiểm tra & tạo mã khuyến mãi |
 | | `CartAndInventoryServiceTest` | Giỏ hàng, phiếu kho, cảnh báo sắp hết hàng |
-| | `AuthAndWebhookServiceTest` | Đăng ký, đổi/quên mật khẩu, webhook dịch vụ ngân hàng và Web2M |
+| | `AuthAndWebhookServiceTest` | Đăng ký, đổi/quên mật khẩu, webhook ngân hàng (chữ ký và Bearer token) |
 | Integration (`@SpringBootTest` + MockMvc) | `ApiIntegrationTest` | Gọi API thật với JWT: xác thực, phân quyền 401/403, luồng mua hàng đầu–cuối, webhook |
 
-Kết quả hiện tại: **92 lượt chạy (78 ca kiểm thử) — 0 lỗi**.
+Kết quả hiện tại: **107 lượt chạy (93 ca kiểm thử) — 0 lỗi**.
 
 ---
 
@@ -718,7 +721,7 @@ Script tự động:
 |------------|-----|
 | Website | `https://xxx.ngrok-free.dev` |
 | API | `https://xxx.ngrok-free.dev/api` |
-| Webhook | `https://xxx.ngrok-free.dev/api/webhook/web2m` |
+| Webhook | `https://xxx.ngrok-free.dev/api/webhook/bank` |
 
 > **Lưu ý**: Ngrok free tier chỉ hỗ trợ 1 tunnel. Mỗi lần restart ngrok, URL sẽ đổi.
 

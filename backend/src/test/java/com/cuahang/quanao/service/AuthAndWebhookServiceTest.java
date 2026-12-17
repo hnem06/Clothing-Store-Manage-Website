@@ -1,6 +1,6 @@
 package com.cuahang.quanao.service;
 
-import com.cuahang.quanao.config.Web2mProperties;
+import com.cuahang.quanao.config.PaymentProperties;
 import com.cuahang.quanao.dto.request.ChangePasswordRequest;
 import com.cuahang.quanao.dto.request.RegisterRequest;
 import com.cuahang.quanao.dto.response.JwtResponse;
@@ -27,7 +27,6 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -157,16 +156,16 @@ class AuthAndWebhookServiceTest {
 
     // =====================================================================
     @Nested
-    @DisplayName("Webhook thanh toán Web2M")
+    @DisplayName("Webhook ngân hàng – xác thực Bearer token, danh sách \"data\"")
     class Webhook {
         WebhookService webhookService;
-        Web2mProperties props;
+        PaymentProperties props;
         Order order;
 
         @BeforeEach
         void init() {
-            props = new Web2mProperties();
-            props.setToken("secret-token");
+            props = new PaymentProperties();
+            props.getWebhook().setToken("secret-token");
             webhookService = new WebhookService(orderRepository, props);
 
             order = Order.builder().id(1L).orderCode("DH20261214093000AB12")
@@ -189,14 +188,14 @@ class AuthAndWebhookServiceTest {
             assertThat(webhookService.validateToken("Bearer wrong")).isFalse();
             assertThat(webhookService.validateToken(null)).isFalse();
 
-            props.setToken("");   // chưa cấu hình token → luôn từ chối
+            props.getWebhook().setToken("");   // chưa cấu hình token → luôn từ chối
             assertThat(webhookService.validateToken("Bearer ")).isFalse();
         }
 
         @Test
         @DisplayName("TC55 – Nhận đủ tiền, nội dung chứa mã đơn → thanh toán COMPLETED, đơn chuyển PENDING")
         void matchingTransaction_marksPaid() {
-            webhookService.processWebhookData(payload("IN", "MBVCB.123 dh20261214093000ab12 chuyen tien", 430000));
+            webhookService.processWebhook(payload("IN", "MBVCB.123 dh20261214093000ab12 chuyen tien", 430000));
 
             assertThat(order.getPayment().getStatus()).isEqualTo(PaymentStatus.COMPLETED);
             assertThat(order.getPayment().getTransactionId()).isEqualTo("FT26348123456");
@@ -206,7 +205,7 @@ class AuthAndWebhookServiceTest {
         @Test
         @DisplayName("TC56 – Chuyển thiếu tiền → không xác nhận thanh toán")
         void insufficientAmount_ignored() {
-            webhookService.processWebhookData(payload("IN", "DH20261214093000AB12", 400000));
+            webhookService.processWebhook(payload("IN", "DH20261214093000AB12", 400000));
 
             assertThat(order.getPayment().getStatus()).isEqualTo(PaymentStatus.PENDING);
             assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING_PAYMENT);
@@ -215,22 +214,24 @@ class AuthAndWebhookServiceTest {
         @Test
         @DisplayName("TC57 – Giao dịch tiền ra (OUT) → bỏ qua")
         void outgoingTransaction_ignored() {
-            webhookService.processWebhookData(payload("OUT", "DH20261214093000AB12", 430000));
+            webhookService.processWebhook(payload("OUT", "DH20261214093000AB12", 430000));
 
             verify(orderRepository, never()).findByOrderCode(anyString());
         }
     }
     // =====================================================================
     @Nested
-    @DisplayName("Webhook dịch vụ ngân hàng (header signature)")
+    @DisplayName("Webhook ngân hàng – xác thực header signature, danh sách \"transactions\"")
     class BankWebhook {
         WebhookService webhookService;
+        PaymentProperties props;
         Order order;
 
         @BeforeEach
         void init() {
-            webhookService = new WebhookService(orderRepository, new Web2mProperties());
-            ReflectionTestUtils.setField(webhookService, "bankWebhookSignature", "sig-422b");
+            props = new PaymentProperties();
+            props.getWebhook().setSignature("sig-422b");
+            webhookService = new WebhookService(orderRepository, props);
 
             order = Order.builder().id(2L).orderCode("DH20261216093000CD34")
                 .totalAmount(new BigDecimal("290000")).status(OrderStatus.PENDING_PAYMENT).build();
@@ -253,14 +254,14 @@ class AuthAndWebhookServiceTest {
             assertThat(webhookService.validateSignature("sai")).isFalse();
             assertThat(webhookService.validateSignature(null)).isFalse();
 
-            ReflectionTestUtils.setField(webhookService, "bankWebhookSignature", "");   // chưa cấu hình → luôn từ chối
+            props.getWebhook().setSignature("");   // chưa cấu hình → luôn từ chối
             assertThat(webhookService.validateSignature("")).isFalse();
         }
 
         @Test
         @DisplayName("TC59 – status success, đủ tiền, nội dung chứa mã đơn → thanh toán COMPLETED, đơn chuyển PENDING")
         void successPayload_marksPaid() {
-            webhookService.processBankWebhook(payload("success", "FT25348123456789", 290000));
+            webhookService.processWebhook(payload("success", "FT25348123456789", 290000));
 
             assertThat(order.getPayment().getStatus()).isEqualTo(PaymentStatus.COMPLETED);
             assertThat(order.getPayment().getTransactionId()).isEqualTo("FT25348123456789");
@@ -270,7 +271,7 @@ class AuthAndWebhookServiceTest {
         @Test
         @DisplayName("TC60 – status khác success → bỏ qua cả lô giao dịch")
         void failedStatus_ignored() {
-            webhookService.processBankWebhook(payload("error", "FT25348123456789", 290000));
+            webhookService.processWebhook(payload("error", "FT25348123456789", 290000));
 
             verify(orderRepository, never()).findByOrderCode(anyString());
             assertThat(order.getPayment().getStatus()).isEqualTo(PaymentStatus.PENDING);
@@ -279,9 +280,9 @@ class AuthAndWebhookServiceTest {
         @Test
         @DisplayName("TC61 – Gửi lại cùng giao dịch lần hai → không xử lý trùng")
         void duplicateDelivery_processedOnce() {
-            webhookService.processBankWebhook(payload("success", "FT1", 290000));
+            webhookService.processWebhook(payload("success", "FT1", 290000));
             LocalDateTime paidAt = order.getPayment().getPaidAt();
-            webhookService.processBankWebhook(payload("success", "FT1", 290000));
+            webhookService.processWebhook(payload("success", "FT1", 290000));
 
             verify(orderRepository, times(1)).save(order);
             assertThat(order.getPayment().getTransactionId()).isEqualTo("FT1");

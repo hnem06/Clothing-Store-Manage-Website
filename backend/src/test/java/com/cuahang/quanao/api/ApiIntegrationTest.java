@@ -201,9 +201,9 @@ class ApiIntegrationTest {
         }
 
         @Test
-        @DisplayName("IT12 – Webhook thanh toán không có token hợp lệ → 401")
+        @DisplayName("IT12 – Webhook thanh toán không có chữ ký / token hợp lệ → 401")
         void webhookRequiresToken() throws Exception {
-            mvc.perform(post("/api/webhook/web2m").contentType(MediaType.APPLICATION_JSON)
+            mvc.perform(post("/api/webhook/bank").contentType(MediaType.APPLICATION_JSON)
                     .content("{\"status\":true,\"data\":[]}"))
                 .andExpect(status().isUnauthorized());
         }
@@ -299,11 +299,11 @@ class ApiIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
             JsonNode order = data(orderBody);
 
-            // Web2M gọi webhook với nội dung chuyển khoản chứa mã đơn
+            // Ngân hàng báo giao dịch qua webhook, nội dung chuyển khoản chứa mã đơn
             String webhook = json.writeValueAsString(Map.of("status", true, "data", java.util.List.of(Map.of(
                 "id", 1, "type", "IN", "description", "CK " + order.get("orderCode").asText(),
                 "amount", order.get("totalAmount").asLong(), "transactionID", "FT0001"))));
-            mvc.perform(post("/api/webhook/web2m").header("Authorization", "Bearer test-webhook-token")
+            mvc.perform(post("/api/webhook/bank").header("Authorization", "Bearer test-webhook-token")
                     .contentType(MediaType.APPLICATION_JSON).content(webhook))
                 .andExpect(status().isOk());
 

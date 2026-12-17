@@ -1,6 +1,6 @@
 package com.cuahang.quanao.service.impl;
 
-import com.cuahang.quanao.config.Web2mProperties;
+import com.cuahang.quanao.config.PaymentProperties;
 import com.cuahang.quanao.dto.request.OrderRequest;
 import com.cuahang.quanao.dto.response.OrderResponse;
 import com.cuahang.quanao.dto.response.PagedResponse;
@@ -36,7 +36,7 @@ public class OrderServiceImpl implements OrderService {
     private final PromotionRepository promotionRepository;
     private final UserRepository userRepository;
     private final InventoryLogRepository inventoryLogRepository;
-    private final Web2mProperties web2mProperties;
+    private final PaymentProperties paymentProperties;
 
     /** Phí ship 30.000đ, miễn phí cho đơn từ 500.000đ. */
     public static final BigDecimal FREE_SHIPPING_THRESHOLD = BigDecimal.valueOf(500000);
@@ -392,7 +392,7 @@ public class OrderServiceImpl implements OrderService {
             throw new BadRequestException("Bạn không có quyền xem thông tin này");
         }
 
-        Web2mProperties.Bank bank = web2mProperties.getBank();
+        PaymentProperties.Bank bank = paymentProperties.getBank();
         String content = order.getOrderCode();
         String qrUrl = String.format(
             "https://img.vietqr.io/image/%s-%s-compact2.png?amount=%s&addInfo=%s&accountName=%s",

@@ -1,6 +1,6 @@
 package com.cuahang.quanao.service.impl;
 
-import com.cuahang.quanao.config.Web2mProperties;
+import com.cuahang.quanao.config.PaymentProperties;
 import com.cuahang.quanao.entity.Order;
 import com.cuahang.quanao.entity.Payment;
 import com.cuahang.quanao.enums.OrderStatus;
@@ -9,11 +9,12 @@ import com.cuahang.quanao.enums.PaymentStatus;
 import com.cuahang.quanao.repository.OrderRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -21,59 +22,58 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+/** Xử lý webhook báo giao dịch ngân hàng: tìm mã đơn trong nội dung chuyển khoản và xác nhận thanh toán. */
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class WebhookService {
 
     private final OrderRepository orderRepository;
-    private final Web2mProperties web2mProperties;
-
-    // Chữ ký (API Signature) của dịch vụ báo giao dịch ngân hàng mới, gửi trong header "signature"
-    @Value("${bank-webhook.signature:}")
-    private String bankWebhookSignature;
+    private final PaymentProperties paymentProperties;
 
     // Pattern: DH + 14 chữ số (yyyyMMddHHmmss) + 4 ký tự (UUID) - không dùng dấu gạch vì ngân hàng hay xóa
     private static final Pattern ORDER_CODE_PATTERN = Pattern.compile("(DH\\d{14}[A-Z0-9]{4})", Pattern.CASE_INSENSITIVE);
 
+    /** Hợp lệ khi header "signature" đúng chữ ký, hoặc "Authorization: Bearer" đúng token đã cấu hình. */
+    public boolean isAuthorized(String signature, String authHeader) {
+        return validateSignature(signature) || validateToken(authHeader);
+    }
+
     /**
-     * Validate the Bearer token from Web2M webhook request.
+     * Kiểm tra header "signature" (so sánh thời gian hằng).
+     * Chưa cấu hình BANK_WEBHOOK_SIGNATURE → luôn từ chối.
+     */
+    public boolean validateSignature(String signature) {
+        return matches(paymentProperties.getWebhook().getSignature(), signature);
+    }
+
+    /**
+     * Kiểm tra header "Authorization: Bearer <token>".
+     * Chưa cấu hình BANK_WEBHOOK_TOKEN → luôn từ chối (tránh "Bearer " rỗng vượt qua kiểm tra).
      */
     public boolean validateToken(String authHeader) {
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             return false;
         }
-        String configured = web2mProperties.getToken();
-        // Chưa cấu hình WEB2M_TOKEN → từ chối mọi webhook (tránh "Bearer " rỗng vượt qua kiểm tra)
-        if (configured == null || configured.isBlank()) {
+        return matches(paymentProperties.getWebhook().getToken(), authHeader.substring(7));
+    }
+
+    private static boolean matches(String configured, String received) {
+        if (configured == null || configured.isBlank() || received == null) {
             return false;
         }
-        String token = authHeader.substring(7).trim();
-        return java.security.MessageDigest.isEqual(
-            configured.getBytes(java.nio.charset.StandardCharsets.UTF_8),
-            token.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        return MessageDigest.isEqual(
+            configured.getBytes(StandardCharsets.UTF_8),
+            received.trim().getBytes(StandardCharsets.UTF_8));
     }
 
     /**
-     * Kiểm tra header "signature" của dịch vụ báo giao dịch ngân hàng (so sánh thời gian hằng).
-     * Chưa cấu hình BANK_WEBHOOK_SIGNATURE → từ chối mọi request.
-     */
-    public boolean validateSignature(String signature) {
-        if (bankWebhookSignature == null || bankWebhookSignature.isBlank() || signature == null) {
-            return false;
-        }
-        return java.security.MessageDigest.isEqual(
-            bankWebhookSignature.getBytes(java.nio.charset.StandardCharsets.UTF_8),
-            signature.trim().getBytes(java.nio.charset.StandardCharsets.UTF_8));
-    }
-
-    /**
-     * Xử lý webhook dạng {"status":"success","transactions":[{transactionID, amount, description, type, ...}]}.
-     * Mỗi giao dịch dùng chung quy tắc xác nhận với Web2M.
+     * Xử lý body webhook: {"status": "success" | true, "transactions" | "data": [{transactionID, amount, description, type, ...}]}.
+     * Status khác success/true → bỏ qua cả lô. Mỗi giao dịch tiền vào chứa mã đơn được đối chiếu với đơn chờ thanh toán.
      */
     @Transactional
     @SuppressWarnings("unchecked")
-    public void processBankWebhook(Map<String, Object> payload) {
+    public void processWebhook(Map<String, Object> payload) {
         Object status = payload.get("status");
         boolean ok = Boolean.TRUE.equals(status)
             || (status instanceof String s && "success".equalsIgnoreCase(s.trim()));
@@ -81,7 +81,7 @@ public class WebhookService {
             log.warn("Bank webhook payload has status={}, skipping", status);
             return;
         }
-        Object list = payload.get("transactions");
+        Object list = payload.containsKey("transactions") ? payload.get("transactions") : payload.get("data");
         if (!(list instanceof List<?> transactions) || transactions.isEmpty()) {
             log.info("No transactions in bank webhook payload");
             return;
@@ -90,30 +90,6 @@ public class WebhookService {
             if (tx instanceof Map<?, ?> m) {
                 processTransaction((Map<String, Object>) m);
             }
-        }
-    }
-
-    /**
-     * Process incoming webhook data from Web2M.
-     * Matches transactions to pending payment orders by order code in description.
-     */
-    @Transactional
-    @SuppressWarnings("unchecked")
-    public void processWebhookData(Map<String, Object> payload) {
-        Object statusObj = payload.get("status");
-        if (statusObj == null || !Boolean.TRUE.equals(statusObj)) {
-            log.warn("Webhook payload has status=false or missing, skipping");
-            return;
-        }
-
-        List<Map<String, Object>> transactions = (List<Map<String, Object>>) payload.get("data");
-        if (transactions == null || transactions.isEmpty()) {
-            log.info("No transactions in webhook payload");
-            return;
-        }
-
-        for (Map<String, Object> tx : transactions) {
-            processTransaction(tx);
         }
     }
 
@@ -126,10 +102,9 @@ public class WebhookService {
         String description = (String) tx.get("description");
         String amountStr = String.valueOf(tx.get("amount"));
         String transactionId = String.valueOf(tx.get("transactionID"));
-        String web2mId = String.valueOf(tx.containsKey("id") ? tx.get("id") : tx.get("transactionID"));
 
         if (description == null || description.isBlank()) {
-            log.warn("Transaction {} has empty description, skipping", web2mId);
+            log.warn("Transaction {} has empty description, skipping", transactionId);
             return;
         }
 
@@ -141,7 +116,7 @@ public class WebhookService {
         }
 
         String orderCode = matcher.group(1).toUpperCase();
-        log.info("Found order code {} in transaction {}", orderCode, web2mId);
+        log.info("Found order code {} in transaction {}", orderCode, transactionId);
 
         Optional<Order> orderOpt = orderRepository.findByOrderCode(orderCode);
         if (orderOpt.isEmpty()) {
@@ -177,7 +152,7 @@ public class WebhookService {
                 return;
             }
         } catch (NumberFormatException e) {
-            log.error("Invalid amount format: {} for transaction {}", amountStr, web2mId);
+            log.error("Invalid amount format: {} for transaction {}", amountStr, transactionId);
             return;
         }
 

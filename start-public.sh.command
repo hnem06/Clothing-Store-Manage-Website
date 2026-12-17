@@ -161,7 +161,7 @@ echo -e "${GREEN}║   📱 Gửi link này cho bạn bè:                      
 echo -e "${GREEN}║   ${CYAN}${BOLD}${PUBLIC_URL}${NC}${GREEN}${NC}"
 echo -e "${GREEN}║                                                              ║${NC}"
 echo -e "${GREEN}║   📡 API:     ${CYAN}${PUBLIC_URL}/api${NC}"
-echo -e "${GREEN}║   💰 Webhook: ${CYAN}${PUBLIC_URL}/api/webhook/web2m${NC}"
+echo -e "${GREEN}║   💰 Webhook: ${CYAN}${PUBLIC_URL}/api/webhook/bank${NC}"
 echo -e "${GREEN}║                                                              ║${NC}"
 echo -e "${GREEN}║   ⚠️  Nhấn Ctrl+C để dừng tất cả                             ║${NC}"
 echo -e "${GREEN}║                                                              ║${NC}"

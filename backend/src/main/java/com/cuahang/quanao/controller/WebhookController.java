@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 
-@Tag(name = "Webhook", description = "Webhook thanh toán Web2M")
+@Tag(name = "Webhook", description = "Webhook báo giao dịch ngân hàng (thanh toán chuyển khoản)")
 @RestController
 @RequestMapping("/api/webhook")
 @RequiredArgsConstructor
@@ -20,48 +20,22 @@ public class WebhookController {
     private final WebhookService webhookService;
 
     /**
-     * Web2M webhook endpoint.
-     * Receives bank transaction notifications and updates order payment status.
-     * Authentication: Bearer Token from Web2M (not JWT).
-     */
-    @PostMapping("/web2m")
-    public ResponseEntity<Map<String, Object>> handleWeb2mWebhook(
-            @RequestBody Map<String, Object> payload,
-            HttpServletRequest request) {
-
-        String authHeader = request.getHeader("Authorization");
-
-        if (!webhookService.validateToken(authHeader)) {
-            log.warn("Invalid webhook token from IP: {}", request.getRemoteAddr());
-            return ResponseEntity.status(401)
-                .body(Map.of("status", false, "msg", "Unauthorized"));
-        }
-
-        try {
-            webhookService.processWebhookData(payload);
-            return ResponseEntity.ok(Map.of("status", true, "msg", "Ok"));
-        } catch (Exception e) {
-            log.error("Error processing webhook: {}", e.getMessage(), e);
-            return ResponseEntity.ok(Map.of("status", true, "msg", "Ok"));
-        }
-    }
-
-    /**
-     * Webhook của dịch vụ báo giao dịch ngân hàng (xác thực bằng header "signature").
-     * Body: {"status":"success","transactions":[{"transactionID","amount","description","transactionDate","type"}]}.
-     * Trả HTTP 200 để bên gửi biết đã nhận.
+     * Webhook báo giao dịch ngân hàng: dịch vụ theo dõi tài khoản gọi vào mỗi khi có tiền vào.
+     * Xác thực bằng header "signature" (chữ ký API) hoặc "Authorization: Bearer <token>".
+     * Body: {"status": "success" | true, "transactions" | "data": [{transactionID, amount, description, type, ...}]}.
+     * Đã xác thực thì luôn trả HTTP 200 để bên gửi biết đã nhận.
      */
     @PostMapping("/bank")
     public ResponseEntity<Map<String, Object>> handleBankWebhook(
             @RequestBody Map<String, Object> payload,
             HttpServletRequest request) {
-        if (!webhookService.validateSignature(request.getHeader("signature"))) {
-            log.warn("Invalid bank webhook signature from IP: {}", request.getRemoteAddr());
+        if (!webhookService.isAuthorized(request.getHeader("signature"), request.getHeader("Authorization"))) {
+            log.warn("Invalid bank webhook credentials from IP: {}", request.getRemoteAddr());
             return ResponseEntity.status(401)
-                .body(Map.of("status", false, "msg", "Chữ ký không hợp lệ"));
+                .body(Map.of("status", false, "msg", "Chữ ký hoặc token không hợp lệ"));
         }
         try {
-            webhookService.processBankWebhook(payload);
+            webhookService.processWebhook(payload);
         } catch (Exception e) {
             log.error("Error processing bank webhook: {}", e.getMessage(), e);
         }
