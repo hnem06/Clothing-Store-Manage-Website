@@ -58,6 +58,23 @@ if ! command -v ngrok &>/dev/null; then
     exit 1
 fi
 
+# ---- Tìm Node.js (npx) ----
+# Bấm đúp file .command thì Terminal có thể chưa có Node trong PATH
+# (cài qua nvm nhưng phiên bản mặc định của nvm chưa cài) → tự tìm bản Node đã cài.
+if ! command -v npx &>/dev/null; then
+    for NODE_BIN in "$HOME"/.nvm/versions/node/*/bin /opt/homebrew/bin /usr/local/bin; do
+        if [ -x "$NODE_BIN/npx" ]; then
+            export PATH="$NODE_BIN:$PATH"
+            break
+        fi
+    done
+fi
+if ! command -v npx &>/dev/null; then
+    echo -e "${RED}❌ Không tìm thấy Node.js (npx)! → cài Node 22 trở lên, vd: nvm install 22${NC}"
+    exit 1
+fi
+echo -e "${GREEN}✅ Node $(node -v)${NC}"
+
 # ============================================================
 # STEP 0: Kill tất cả services cũ
 # ============================================================
