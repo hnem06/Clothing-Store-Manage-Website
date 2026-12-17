@@ -19,6 +19,7 @@ PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
 FRONTEND_DIR="$PROJECT_DIR/frontend"
 BACKEND_DIR="$PROJECT_DIR/backend"
 FRONTEND_DIST="$FRONTEND_DIR/dist"
+BACKEND_LOG="$BACKEND_DIR/target/start-public-backend.log"
 
 BACKEND_PORT=8088
 BACKEND_PID=""
@@ -64,6 +65,10 @@ echo -e "${CYAN}🔄 STEP 0: Dọn dẹp services cũ...${NC}"
 pkill -f ngrok 2>/dev/null || true
 lsof -ti :$BACKEND_PORT | xargs kill -9 2>/dev/null || true
 sleep 2
+if lsof -ti :$BACKEND_PORT >/dev/null 2>&1; then
+    echo -e "${RED}   ❌ Cổng $BACKEND_PORT vẫn bị chương trình khác chiếm. Đóng cửa sổ đang chạy backend (vd. backend/run.command) rồi chạy lại.${NC}"
+    exit 1
+fi
 echo -e "${GREEN}   ✅ Đã dọn dẹp xong${NC}"
 
 # ============================================================
@@ -73,7 +78,7 @@ echo ""
 echo -e "${CYAN}📦 STEP 1: Build Frontend (relative URL cho ngrok)...${NC}"
 
 cd "$FRONTEND_DIR"
-npx tsc && npx vite build --mode ngrok
+npx vite build --mode ngrok
 echo -e "${GREEN}   ✅ Frontend build xong → dist/${NC}"
 
 cd "$PROJECT_DIR"
@@ -85,17 +90,24 @@ echo ""
 echo -e "${CYAN}🖥️  STEP 2: Khởi động Backend + serve frontend...${NC}"
 
 cd "$BACKEND_DIR"
-./mvnw spring-boot:run \
+mkdir -p "$(dirname "$BACKEND_LOG")"
+APP_FRONTEND_DIR="$FRONTEND_DIST" ./mvnw spring-boot:run \
     -Dspring-boot.run.arguments="--app.frontend.dir=$FRONTEND_DIST" \
-    > /dev/null 2>&1 &
+    > "$BACKEND_LOG" 2>&1 &
 BACKEND_PID=$!
 cd "$PROJECT_DIR"
 
-# Chờ backend sẵn sàng
+# Chờ chính backend vừa khởi động phục vụ được trang chủ (không nhận nhầm backend khác đang chiếm cổng)
 printf "   ⏳ Đang chờ backend"
 BACKEND_READY=false
 for i in $(seq 1 60); do
-    if curl -s http://localhost:$BACKEND_PORT/api/categories > /dev/null 2>&1; then
+    if ! kill -0 $BACKEND_PID 2>/dev/null; then
+        echo ""
+        echo -e "${RED}   ❌ Backend dừng khi đang khởi động. 15 dòng cuối của $BACKEND_LOG:${NC}"
+        tail -n 15 "$BACKEND_LOG"
+        exit 1
+    fi
+    if [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:$BACKEND_PORT/)" = "200" ]; then
         BACKEND_READY=true
         break
     fi
@@ -105,10 +117,10 @@ done
 echo ""
 
 if [ "$BACKEND_READY" = false ]; then
-    echo -e "${RED}   ❌ Backend không khởi động được sau 120s!${NC}"
+    echo -e "${RED}   ❌ Backend không phục vụ được trang chủ sau 120s. Xem $BACKEND_LOG${NC}"
     exit 1
 fi
-echo -e "${GREEN}   ✅ Backend đang chạy trên port $BACKEND_PORT${NC}"
+echo -e "${GREEN}   ✅ Backend đang chạy trên port $BACKEND_PORT (log: $BACKEND_LOG)${NC}"
 
 # ============================================================
 # STEP 3: Start Ngrok
